@@ -1,0 +1,32 @@
+{
+  "name": "grow",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p worker/tsconfig.json",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types worker/worker-configuration.d.ts --strict-vars=false"
+  },
+  "dependencies": {
+    "@effect/platform-browser": "4.1.7",
+    "@foldkit/ui": "0.171.0",
+    "clsx": "^2.1.1",
+    "effect": "4.1.7",
+    "foldkit": "0.171.0",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "@cloudflare/vitest-plugin": "^1.10.1",
+    "@foldkit/vite-plugin": "0.29.1",
+    "happy-dom": "^21.0.4",
+    "typescript": "~5.9",
+    "vite": "^8",
+    "vitest": "~4.1.0",
+    "wrangler": "^4.169.1"
+  }
+}

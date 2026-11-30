@@ -1,0 +1,7 @@
+node_modules
+dist
+.wrangler
+.screenshots/
+.grow-dev/
+*.log
+.DS_Store
