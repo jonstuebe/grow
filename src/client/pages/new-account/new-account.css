@@ -1,0 +1,8 @@
+/* /new */
+
+.new-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding-top: var(--space-lg);
+}

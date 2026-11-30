@@ -1,0 +1,197 @@
+.transfer-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* RN: swap button centered between the pickers, To pulled up (marginTop: -xl). */
+.transfer-swap {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-xs);
+  position: relative;
+  z-index: 1;
+}
+
+.transfer-to {
+  margin-top: calc(-1 * var(--space-xl) + var(--space-md));
+}
+
+.transfer-picker {
+  position: relative;
+}
+
+.transfer-picker--open {
+  z-index: 20;
+}
+
+.transfer-picker .transfer-picker-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 64px;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-xxl);
+  background: var(--row-fill);
+  text-align: left;
+}
+
+.transfer-picker-trigger > * {
+  position: relative;
+  z-index: 2;
+}
+
+.transfer-picker-chevron {
+  flex-shrink: 0;
+  color: var(--color-blue);
+}
+
+/* iOS context menu: floating strong-glass panel under the trigger. */
+.transfer-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.transfer-picker .transfer-menu {
+  position: absolute;
+  top: calc(100% + var(--space-sm));
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  max-height: min(320px, 50dvh);
+  overflow-y: auto;
+  border-radius: var(--radius-xxl);
+  box-shadow: 0 12px 40px var(--glass-shadow), 0 2px 8px var(--glass-shadow);
+  animation: transfer-menu-in 180ms var(--ease-spring);
+  transform-origin: top center;
+}
+
+@keyframes transfer-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.transfer-menu-item {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-md) var(--space-lg) var(--space-md) var(--space-md);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transfer-menu-item + .transfer-menu-item {
+  border-top: 0.5px solid var(--separator-non-opaque);
+}
+
+.transfer-menu-item:hover,
+.transfer-menu-item:active {
+  background: var(--fill-tertiary);
+}
+
+.transfer-menu-item:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: -2px;
+}
+
+.transfer-menu-check {
+  width: 20px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.transfer-menu-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.transfer-menu-name {
+  font-size: 17px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-menu-balance {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--label-secondary);
+}
+
+.transfer-field-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transfer-menu { animation: none; }
+}
+
+/* Amount text box (phones show their number pad via inputmode="decimal"). */
+.transfer-body {
+  justify-content: flex-start;
+}
+
+.transfer-amount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+}
+
+.transfer-amount-label { padding: 0 var(--space-lg); }
+
+.transfer-amount-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 72px;
+  padding: 0 var(--space-lg);
+  border: 1px solid transparent;
+  cursor: text;
+}
+
+.transfer-amount-box:has(input:focus) { border-color: var(--color-blue); }
+.transfer-amount-box[data-invalid='true'] { border-color: color-mix(in srgb, var(--color-red) 70%, transparent); }
+
+.transfer-amount-currency,
+.transfer-amount-input {
+  font-size: 34px;
+  line-height: 41px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+
+.transfer-amount-currency { color: var(--label-secondary); }
+
+.transfer-amount-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-md) 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label-primary);
+  font-family: inherit;
+}
+
+.transfer-amount-input::placeholder { color: var(--label-tertiary); }
+
+.transfer-amount-error { padding: 0 var(--space-lg); text-align: left; }

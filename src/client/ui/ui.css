@@ -1,0 +1,539 @@
+/*
+ * Shared design system: base, typography, layout, and glass primitives.
+ * Class names are prefixed `ui-`. Pages compose these via the helpers in
+ * src/client/ui/*.ts; page-specific CSS goes in the page's own folder
+ * (e.g. src/client/pages/deposit/deposit.css imported from its index.ts).
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Plain iOS system background (light/dark via prefers-color-scheme in tokens.css).
+   Paint it on <html>, not <body>: a body background propagates to the viewport
+   canvas, which Chromium's backdrop-filter cannot sample (glass turns grey). */
+html {
+  background-color: var(--background-primary);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-family);
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: var(--tracking);
+  color: var(--label-primary);
+  background: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+/* TYPOGRAPHY (tokens.ts typography) */
+
+.ui-text-large-title { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: 0.4px; }
+.ui-text-title1 { font-size: 28px; line-height: 34px; font-weight: 600; }
+.ui-text-title2 { font-size: 22px; line-height: 28px; font-weight: 600; }
+.ui-text-title3 { font-size: 20px; line-height: 25px; font-weight: 600; }
+.ui-text-headline { font-size: 17px; line-height: 22px; font-weight: 600; }
+.ui-text-body { font-size: 17px; line-height: 22px; font-weight: 400; }
+.ui-text-callout { font-size: 16px; line-height: 21px; }
+.ui-text-subheadline { font-size: 15px; line-height: 20px; }
+.ui-text-footnote { font-size: 13px; line-height: 18px; }
+.ui-text-caption { font-size: 12px; line-height: 16px; font-weight: 500; }
+.ui-text-section-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  color: var(--label-vibrant-secondary);
+}
+.ui-text-secondary { color: var(--label-vibrant-secondary); }
+.ui-text-tertiary { color: var(--label-tertiary); }
+.ui-text-danger { color: var(--color-red); }
+.ui-tabular { font-variant-numeric: tabular-nums; }
+
+/* Hidden from sight but still in the accessibility tree / focus order. */
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+}
+
+/* LAYOUT */
+
+.ui-app {
+  width: 100%;
+  max-width: var(--column-max-width);
+  min-height: 100dvh;
+  margin: 0 auto;
+  position: relative;
+}
+
+.ui-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top) + var(--space-md)) var(--gutter)
+    calc(var(--safe-bottom) + var(--toolbar-height) + var(--space-xxl));
+}
+
+.ui-page--no-toolbar {
+  padding-bottom: calc(var(--safe-bottom) + var(--space-xl));
+}
+
+.ui-page-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.ui-stack { display: flex; flex-direction: column; gap: var(--space-md); }
+.ui-row { display: flex; align-items: center; gap: var(--space-lg); }
+.ui-spacer { flex: 1; }
+
+/* LARGE TITLE HEADER */
+
+.ui-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  padding-bottom: var(--space-lg);
+}
+
+/* Bar buttons sit flush with the 16px gutter on every page (navBar and large title alike). */
+.ui-header > .ui-header-bar { margin-bottom: var(--space-xs); }
+
+/* Compact nav bar (navBar): same gap below it as the large-title header. */
+.ui-nav-bar { margin-bottom: var(--space-lg); }
+
+.ui-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: var(--space-md);
+}
+
+.ui-header-bar-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-header-bar-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 44px;
+}
+
+.ui-header-bar-slot--end { justify-content: flex-end; }
+
+.ui-header-title { margin: 0; padding: 0 var(--space-xs); overflow-wrap: anywhere; }
+.ui-header-subtitle { margin: 0; padding: 0 var(--space-xs); }
+
+/* Section caption above a list or group, inset to line up with row text. */
+.ui-section-header { padding: 0 var(--space-lg); }
+
+/* GLASS MATERIAL */
+
+.ui-glass {
+  position: relative;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-highlight),
+    inset 0 -0.5px 0 0 var(--glass-hairline),
+    0 0 0 0.5px var(--glass-hairline),
+    0 8px 28px -6px var(--glass-shadow);
+  border-radius: var(--radius-xxl);
+  isolation: isolate;
+}
+
+/* Specular sheen across the top edge. */
+.ui-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--glass-highlight) 0%, transparent 38%);
+  opacity: 0.35;
+  z-index: 1;
+}
+
+.ui-glass--strong { background: var(--glass-fill-strong); }
+
+/* PLAIN iOS ROW SURFACE (inset grouped rows and cards: no blur, border or shadow) */
+
+.ui-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--row-fill);
+  border-radius: var(--radius-xxl);
+}
+
+.ui-card {
+  padding: var(--space-lg) var(--space-lg);
+  overflow: hidden;
+}
+
+.ui-pressable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    background-color var(--duration-fast) ease;
+}
+
+.ui-pressable:active:not([disabled]):not([aria-disabled='true']) {
+  transform: scale(0.97);
+  background: var(--glass-fill-pressed);
+}
+
+.ui-pressable:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+.ui-pressable[disabled],
+.ui-pressable[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* GLASS PILL BUTTON */
+
+.ui-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  min-height: 48px;
+  padding: var(--space-lg) var(--space-xl);
+  border-radius: var(--radius-circle);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--label-vibrant-secondary);
+}
+
+.ui-pill--primary {
+  color: var(--color-white);
+  background: color-mix(in srgb, var(--color-blue) 88%, transparent);
+  border-color: color-mix(in srgb, var(--color-white) 30%, transparent);
+}
+
+.ui-pill--primary:active:not([disabled]) {
+  background: color-mix(in srgb, var(--color-blue) 100%, transparent);
+}
+
+.ui-pill--destructive { color: var(--color-red); }
+.ui-pill--full { width: 100%; }
+
+/* GLASS ICON BUTTON */
+
+.ui-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--radius-circle);
+  color: var(--label-primary);
+}
+
+.ui-icon-button--large { width: 56px; height: 56px; }
+.ui-icon-button--primary {
+  color: var(--color-white);
+  background: color-mix(in srgb, var(--color-blue) 88%, transparent);
+}
+.ui-icon-button--blue { color: var(--color-blue); }
+.ui-icon-button--red { color: var(--color-red); }
+.ui-icon-button--green { color: var(--color-green); }
+
+.ui-icon {
+  display: block;
+  flex: none;
+  position: relative;
+  z-index: 2;
+}
+
+/* BOTTOM TOOLBAR */
+
+.ui-toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + var(--space-lg));
+  transform: translateX(-50%);
+  width: calc(min(100vw, var(--column-max-width)) - 2 * var(--gutter));
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ui-toolbar > * { pointer-events: auto; }
+
+.ui-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
+  border-radius: var(--radius-circle);
+}
+
+.ui-toolbar-group .ui-icon-button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ui-toolbar-group .ui-icon-button::after { display: none; }
+
+/* LIST ROW (plain iOS row with progress fill, home/archived) */
+
+.ui-list { display: flex; flex-direction: column; gap: var(--space-md); }
+
+.ui-account-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.ui-account-row {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  min-height: 56px;
+}
+
+.ui-account-row-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--progress-fill);
+  z-index: 0;
+  transition: width 400ms var(--ease-spring);
+}
+
+.ui-account-row-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  min-height: 56px;
+}
+
+.ui-account-row-text { min-width: 0; display: flex; flex-direction: column; }
+
+.ui-account-row-title {
+  font-size: 17px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-account-row-subtitle {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--label-vibrant-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-account-row-percent {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--label-vibrant-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* STATES */
+
+.ui-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+}
+
+.ui-empty-icon { color: var(--color-green); margin-bottom: var(--space-md); }
+.ui-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-lg);
+  margin-top: var(--space-lg);
+  min-width: 220px;
+}
+
+.ui-spinner {
+  width: 28px;
+  height: 28px;
+  position: relative;
+  color: var(--label-secondary);
+}
+
+.ui-spinner > span {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 3px;
+  height: 8px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: 1.5px 14px;
+  animation: ui-spinner-fade 0.8s linear infinite;
+}
+
+@keyframes ui-spinner-fade {
+  from { opacity: 1; }
+  to { opacity: 0.15; }
+}
+
+/* AMOUNT DISPLAY (deposit / withdraw / transfer) */
+
+.ui-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-lg) 0;
+}
+
+.ui-amount-value {
+  font-size: 48px;
+  line-height: 56px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+.ui-amount-error {
+  min-height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-red);
+}
+
+/* NUMERIC KEYPAD (components/numeric-keypad.tsx) */
+
+.ui-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-md);
+}
+
+.ui-keypad-key {
+  aspect-ratio: 1.8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xxl);
+  font-family: var(--font-family);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  color: var(--label-primary);
+  padding: 0;
+}
+
+.ui-keypad-key > span { position: relative; z-index: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-pressable,
+  .ui-account-row-fill { transition: none; }
+  .ui-spinner > span { animation-duration: 2.4s; }
+}
+
+/* LIVE CONNECTION HINT (created by src/client/live.ts, outside the view) */
+
+.live-hint {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--safe-top) + var(--space-md));
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);
+  border-radius: 999px;
+  border: 0.5px solid var(--glass-border);
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: 0 4px 16px var(--glass-shadow);
+  color: var(--label-secondary);
+  font-size: 13px;
+  letter-spacing: -0.08px;
+}
+
+.live-hint__action {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: var(--space-xs) var(--space-lg);
+  background: var(--color-blue);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.live-hint__action:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+/* Rows highlight like UITableView cells instead of shrinking like glass buttons. */
+.ui-surface.ui-pressable:active:not([disabled]):not([aria-disabled='true']) {
+  transform: none;
+  background: var(--row-fill-pressed);
+}

@@ -1,0 +1,165 @@
+/*
+ * Design tokens ported from grow-sqlite theme/tokens.ts (iOS UIKit palette).
+ * Light values on :root; dark values via prefers-color-scheme.
+ * Use these custom properties everywhere; never hard-code colors in pages.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* System colors */
+  --color-red: #ff3b30;
+  --color-orange: #ff9500;
+  --color-yellow: #ffcc00;
+  --color-green: #34c759;
+  --color-mint: #00c7be;
+  --color-teal: #30b0c7;
+  --color-cyan: #32ade6;
+  --color-blue: #007aff;
+  --color-indigo: #5856d6;
+  --color-purple: #af52de;
+  --color-pink: #ff2d55;
+  --color-brown: #a2845e;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Labels */
+  --label-primary: #000000;
+  --label-secondary: #3c3c4399;
+  --label-tertiary: #3c3c434d;
+  --label-quaternary: #3c3c432e;
+  --label-vibrant-primary: #000000;
+  --label-vibrant-secondary: #525252;
+  --label-vibrant-tertiary: #3d3d3d7c;
+
+  /* Grays */
+  --gray: #8e8e93;
+  --gray2: #aeaeb2;
+  --gray3: #c7c7cc;
+  --gray4: #d1d1d6;
+  --gray5: #e5e5ea;
+  --gray6: #f2f2f7;
+
+  /* Backgrounds */
+  --background-primary: #ffffff;
+  --background-secondary: #f2f2f7;
+  --background-grouped-primary: #f2f2f7;
+  --background-grouped-secondary: #ffffff;
+
+  /* Fills */
+  --fill-primary: #78788033;
+  --fill-secondary: #78788029;
+  --fill-tertiary: #7676801f;
+  --fill-quaternary: #74748014;
+
+  /* Separators */
+  --separator-opaque: #c6c6c8;
+  --separator-non-opaque: #54545833;
+
+  /* Glass material (Liquid Glass over a plain system background). On a flat
+     page the fill, hairline border, top highlight and soft shadow carry the
+     shape; the blur still frosts content scrolling under toolbars. */
+  --glass-fill: rgba(246, 246, 249, 0.78);
+  --glass-fill-pressed: rgba(232, 232, 238, 0.9);
+  --glass-fill-strong: rgba(250, 250, 252, 0.86);
+  --glass-border: rgba(0, 0, 0, 0.07);
+  --glass-hairline: rgba(0, 0, 0, 0.04);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: rgba(0, 0, 0, 0.1);
+  --glass-blur: 20px;
+  --glass-saturate: 180%;
+  --progress-fill: rgba(52, 199, 89, 0.18);
+  --row-fill: #f2f2f7;
+  --row-fill-pressed: #e5e5ea;
+
+  /* Typography (iOS text styles) */
+  --font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui,
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-family-rounded: ui-rounded, 'SF Pro Rounded', var(--font-family);
+  --tracking: -0.4px;
+
+  /* Spacing (tokens.ts spacing) */
+  --space-xxs: 2px;
+  --space-xs: 4px;
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+  --space-xxxl: 64px;
+  --gutter: 16px;
+
+  /* Radius (tokens.ts radius) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-xxl: 16px;
+  --radius-xxxl: 24px;
+  --radius-circle: 9999px;
+
+  /* Layout */
+  --column-max-width: 480px;
+  --toolbar-height: 56px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.25, 1.4, 0.4, 1);
+  --duration-fast: 140ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-red: #ff453a;
+    --color-orange: #ff9f0a;
+    --color-yellow: #ffd60a;
+    --color-green: #30d158;
+    --color-mint: #63e6e2;
+    --color-teal: #40cbe0;
+    --color-cyan: #64d2ff;
+    --color-blue: #0a84ff;
+    --color-indigo: #5e5ce6;
+    --color-purple: #bf5af2;
+    --color-pink: #ff375f;
+    --color-brown: #ac8e68;
+
+    --label-primary: #ffffff;
+    --label-secondary: #ebebf599;
+    --label-tertiary: #ebebf54d;
+    --label-quaternary: #ebebf529;
+    --label-vibrant-primary: #ffffff;
+    --label-vibrant-secondary: #adadad;
+    --label-vibrant-tertiary: #c2c2c27c;
+
+    --gray2: #636366;
+    --gray3: #48484a;
+    --gray4: #3a3a3c;
+    --gray5: #2c2c2e;
+    --gray6: #1c1c1e;
+
+    --background-primary: #000000;
+    --background-secondary: #1c1c1e;
+    --background-grouped-primary: #000000;
+    --background-grouped-secondary: #1c1c1e;
+
+    --fill-primary: #7878805c;
+    --fill-secondary: #78788052;
+    --fill-tertiary: #7676803d;
+    --fill-quaternary: #7474802e;
+
+    --separator-opaque: #38383a;
+    --separator-non-opaque: #545458a6;
+
+    --glass-fill: rgba(255, 255, 255, 0.09);
+    --glass-fill-pressed: rgba(255, 255, 255, 0.16);
+    --glass-fill-strong: rgba(36, 36, 40, 0.82);
+    --glass-border: rgba(255, 255, 255, 0.13);
+    --glass-hairline: rgba(0, 0, 0, 0.5);
+    --glass-highlight: rgba(255, 255, 255, 0.18);
+    --glass-shadow: rgba(0, 0, 0, 0.6);
+    --progress-fill: rgba(48, 209, 88, 0.22);
+    --row-fill: #1c1c1e;
+    --row-fill-pressed: #2c2c2e;
+  }
+}

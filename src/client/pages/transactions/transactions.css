@@ -1,0 +1,83 @@
+/* Transactions page (/accounts/:id/transactions). Prefix `transactions-`. */
+
+.transactions-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.transactions-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.transactions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-xxl);
+}
+
+.transactions-item { position: relative; z-index: 2; }
+
+/* Inset hairline between rows, aligned with the text. */
+.transactions-item + .transactions-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--space-lg) + 30px + var(--space-lg));
+  border-top: 0.5px solid var(--separator-non-opaque);
+  z-index: 1;
+}
+
+.transactions-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-md) var(--space-lg);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--label-primary);
+}
+
+.transactions-row.ui-pressable:active { transform: none; background: var(--row-fill-pressed); }
+
+.transactions-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-circle);
+  color: var(--color-white);
+}
+
+.transactions-icon--deposit { background: var(--color-green); }
+.transactions-icon--withdrawal { background: var(--color-red); }
+.transactions-icon--transfer { background: var(--color-blue); }
+
+.transactions-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.transactions-row-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transactions-amount { flex: none; }
+.transactions-amount--in { color: var(--color-green); }
+.transactions-amount--out { color: var(--color-red); }
+
+.transactions-empty-icon { color: var(--label-tertiary); }
