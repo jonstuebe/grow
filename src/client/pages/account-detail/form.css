@@ -1,0 +1,158 @@
+/* Account form rows (RN components/form-field.tsx), shared by /new and /accounts/:id. */
+
+.account-detail-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.account-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.account-detail-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 48px;
+  padding: 0 var(--space-lg) 0 var(--space-lg);
+  border-radius: var(--radius-xl);
+}
+
+.account-detail-field-row[data-invalid='true'] {
+  border-color: color-mix(in srgb, var(--color-red) 70%, transparent);
+}
+
+.account-detail-field-row:focus-within {
+  border-color: var(--color-blue);
+}
+
+.account-detail-field-label {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  font-size: 17px;
+  line-height: 22px;
+  color: var(--label-vibrant-primary);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.account-detail-field-group {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+.account-detail-field-addon {
+  font-size: 17px;
+  color: var(--label-vibrant-primary);
+}
+
+.account-detail-field-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label-primary);
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hug the text so the "$" addon sits right before the number (iOS look). */
+@supports (field-sizing: content) {
+  .account-detail-field-input {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 2ch;
+    field-sizing: content;
+  }
+}
+
+.account-detail-field-input::placeholder { color: var(--label-tertiary); }
+.account-detail-field-input:disabled { color: var(--label-secondary); }
+
+/* xmark.circle.fill */
+.account-detail-field-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--label-tertiary);
+  color: var(--background-primary);
+  cursor: pointer;
+}
+
+.account-detail-field-clear .ui-icon { stroke-width: 3; }
+
+.account-detail-field-error {
+  margin: 0;
+  padding: 0 var(--space-lg);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-red);
+}
+
+/* iOS UISwitch */
+.account-detail-switch {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--fill-primary);
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+
+.account-detail-switch[aria-checked='true'] { background: var(--color-green); }
+.account-detail-switch:disabled { opacity: 0.45; cursor: default; }
+
+.account-detail-switch:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+.account-detail-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: var(--radius-circle);
+  background: var(--color-white);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.15),
+    0 3px 1px rgba(0, 0, 0, 0.06);
+  transition: transform 200ms var(--ease-spring);
+}
+
+.account-detail-switch[aria-checked='true'] .account-detail-switch-thumb { transform: translateX(20px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .account-detail-switch,
+  .account-detail-switch-thumb { transition: none; }
+}
