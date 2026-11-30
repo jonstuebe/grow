@@ -4,6 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Only reachable at the custom domain, which Cloudflare Access protects.
+  "routes": [{ "pattern": "grow.jonstuebe.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     // SPA: unknown paths serve index.html; /api/* always hits the Worker first.
     "not_found_handling": "single-page-application",
