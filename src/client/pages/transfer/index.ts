@@ -361,7 +361,7 @@ const pickerView = (model: Model, side: PickerSide, h: HtmlBuilder<Message>): Ht
       h.button(
         [
           h.Type('button'),
-          h.Class('ui-glass ui-pressable transfer-picker-trigger'),
+          h.Class('ui-surface ui-pressable transfer-picker-trigger'),
           h.AriaHasPopup('menu'),
           h.AriaExpanded(isOpen),
           h.AriaLabel(`${side}: ${name}, ${subtitle}`),

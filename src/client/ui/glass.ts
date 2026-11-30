@@ -45,17 +45,17 @@ const isClassAttribute = <Message>(
 ): attribute is Extract<Attribute<Message>, { readonly _tag: 'Class' }> => attribute._tag === 'Class'
 
 /**
- * A glass surface (`div.ui-glass.ui-glass-card`). Add your own attributes and
- * children; any `h.Class(...)` you pass is merged with the glass classes.
+ * A plain iOS card (`div.ui-surface.ui-card`). Add your own attributes and
+ * children; any `h.Class(...)` you pass is merged with the card classes.
  */
-export const glassCard = <Message>(
+export const card = <Message>(
   h: HtmlBuilder<Message>,
   attributes: ReadonlyArray<Attribute<Message>>,
   children: ReadonlyArray<Html | string>,
 ): Html => {
   const extraClasses = attributes.filter(isClassAttribute).map((attribute) => attribute.value)
   const rest = attributes.filter((attribute) => !isClassAttribute(attribute))
-  return h.div([h.Class(clsx('ui-glass ui-glass-card', ...extraClasses)), ...rest], children)
+  return h.div([h.Class(clsx('ui-surface ui-card', ...extraClasses)), ...rest], children)
 }
 
 /** Capsule glass link, e.g. "Create Goal". */

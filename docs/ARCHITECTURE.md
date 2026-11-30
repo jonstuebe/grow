@@ -238,7 +238,11 @@ Import as `import * as Ui from '../../ui'`.
   mobile column (max 480px, 16px gutters, safe-area aware).
 - **Headers:** `Ui.largeTitleHeader(h, { title, subtitle?, leading?, trailing? })`,
   `Ui.navBar(...)`.
-- **Glass:** `Ui.glassCard`, `Ui.pillLink` / `Ui.pillButton` (tones Default,
+- **Rows and cards are plain, not glass:** list rows, form rows, settings and
+  history lists, pickers and `Ui.card` use `.ui-surface` (solid `--row-fill`,
+  `--row-fill-pressed` when tapped; no blur, border or shadow), like standard iOS
+  inset grouped rows. Glass is only for controls and floating chrome.
+- **Glass:** `Ui.pillLink` / `Ui.pillButton` (tones Default,
   Primary, Destructive), `Ui.iconLink` / `Ui.iconButton` (tones Default,
   Primary, Blue, Red, Green; sizes Regular 44px, Large 56px), `Ui.bottomToolbar`,
   `Ui.sectionLabel`.
@@ -247,7 +251,7 @@ Import as `import * as Ui from '../../ui'`.
   `Ui.applyKeypadKey(amount, key)` (pure, tested; enforces 2 decimals and the
   cents cap), `Ui.keypadKeyFromKeyboard(event.key)` for physical keyboards.
 - **Icons:** `Ui.icon(h, name, size?)`, SF Symbols–style; names in `icons.ts`.
-- **Account row:** `Ui.accountRow(h, { account, href })`, the glass row with progress fill.
+- **Account row:** `Ui.accountRow(h, { account, href })`, the plain row with progress fill.
 
 The page background is the plain iOS `backgroundPrimary` (`#ffffff` light,
 `#000000` dark), switched only by `prefers-color-scheme` (no in-app theme

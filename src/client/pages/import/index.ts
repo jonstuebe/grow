@@ -210,7 +210,7 @@ const statRow = (h: HtmlBuilder<Message>, label: string, value: string): Html =>
 const previewAccountView = (account: ImportPreview['accounts'][number], h: HtmlBuilder<Message>): Html =>
   h.keyed('div')(
     account.id,
-    [h.Class('ui-glass ui-glass-card import-account')],
+    [h.Class('ui-surface ui-card import-account')],
     [
       h.div(
         [h.Class('import-account-text')],
@@ -247,7 +247,7 @@ const previewView = (preview: ImportPreview, h: HtmlBuilder<Message>): Html =>
           ),
         ],
       ),
-      Ui.glassCard(h, [h.Class('import-stats')], [
+      Ui.card(h, [h.Class('import-stats')], [
         statRow(h, 'Accounts', String(preview.accountCount)),
         statRow(h, 'Transactions', String(preview.transactionCount)),
       ]),
@@ -294,7 +294,7 @@ const resultView = (result: ImportResult, h: HtmlBuilder<Message>): Html =>
       checkBadge(h, 'Large'),
       h.h2([h.Class('ui-text-title2 import-heading')], ['Import Complete!']),
       h.p([h.Class('ui-text-body ui-text-secondary import-copy')], [importResultSummary(result)]),
-      Ui.glassCard(h, [h.Class('import-stats import-result-stats')], [
+      Ui.card(h, [h.Class('import-stats import-result-stats')], [
         h.div(
           [h.Class('import-result-grid')],
           [

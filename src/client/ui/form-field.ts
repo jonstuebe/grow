@@ -4,7 +4,7 @@ import type { Html, HtmlBuilder } from 'foldkit/html'
 import { icon } from './icons'
 
 /**
- * iOS grouped form rows on glass (RN `components/form-field.tsx`): a label on
+ * iOS grouped form rows (RN `components/form-field.tsx`): a label on
  * the left and a right-aligned input (with a clear button) or a switch.
  * Errors render under the row with `role="alert"`.
  */
@@ -46,7 +46,7 @@ export const textRow = <Message>(
     [h.Class('ui-field')],
     [
       h.div(
-        [h.Class('ui-glass ui-field-row'), h.DataAttribute('invalid', String(hasError))],
+        [h.Class('ui-surface ui-field-row'), h.DataAttribute('invalid', String(hasError))],
         [
           h.label([h.For(config.id), h.Class('ui-field-label')], [config.label]),
           h.div(
@@ -104,7 +104,7 @@ export const switchRow = <Message>(
     [h.Class('ui-field')],
     [
       h.div(
-        [h.Class('ui-glass ui-field-row')],
+        [h.Class('ui-surface ui-field-row')],
         [
           h.label([h.For(config.id), h.Class('ui-field-label')], [config.label]),
           h.button(

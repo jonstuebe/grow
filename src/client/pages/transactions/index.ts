@@ -331,7 +331,7 @@ const groupView = (group: DayGroup, h: HtmlBuilder<Message>): Html =>
     [h.Class('transactions-group'), h.AriaLabel(group.label)],
     [
       Ui.sectionHeader(h, group.label),
-      h.ul([h.Class('ui-glass transactions-list')], group.lines.map((line) => lineView(line, h))),
+      h.ul([h.Class('ui-surface transactions-list')], group.lines.map((line) => lineView(line, h))),
     ],
   )
 

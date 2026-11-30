@@ -46,7 +46,7 @@
   color: var(--label-primary);
 }
 
-.transactions-row.ui-pressable:active { transform: none; background: var(--glass-fill-pressed); }
+.transactions-row.ui-pressable:active { transform: none; background: var(--row-fill-pressed); }
 
 .transactions-icon {
   flex: none;

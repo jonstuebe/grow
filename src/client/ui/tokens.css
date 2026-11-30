@@ -69,6 +69,8 @@
   --glass-blur: 20px;
   --glass-saturate: 180%;
   --progress-fill: rgba(52, 199, 89, 0.18);
+  --row-fill: #f2f2f7;
+  --row-fill-pressed: #e5e5ea;
 
   /* Typography (iOS text styles) */
   --font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui,
@@ -157,5 +159,7 @@
     --glass-highlight: rgba(255, 255, 255, 0.18);
     --glass-shadow: rgba(0, 0, 0, 0.6);
     --progress-fill: rgba(48, 209, 88, 0.22);
+    --row-fill: #1c1c1e;
+    --row-fill-pressed: #2c2c2e;
   }
 }

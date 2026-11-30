@@ -195,7 +195,16 @@ button {
 
 .ui-glass--strong { background: var(--glass-fill-strong); }
 
-.ui-glass-card {
+/* PLAIN iOS ROW SURFACE (inset grouped rows and cards: no blur, border or shadow) */
+
+.ui-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--row-fill);
+  border-radius: var(--radius-xxl);
+}
+
+.ui-card {
   padding: var(--space-lg) var(--space-lg);
   overflow: hidden;
 }
@@ -318,7 +327,7 @@ button {
 
 .ui-toolbar-group .ui-icon-button::after { display: none; }
 
-/* LIST ROW (glass row with progress fill, home/archived) */
+/* LIST ROW (plain iOS row with progress fill, home/archived) */
 
 .ui-list { display: flex; flex-direction: column; gap: var(--space-md); }
 
@@ -521,4 +530,10 @@ button {
 .live-hint__action:focus-visible {
   outline: 2px solid var(--color-blue);
   outline-offset: 2px;
+}
+
+/* Rows highlight like UITableView cells instead of shrinking like glass buttons. */
+.ui-surface.ui-pressable:active:not([disabled]):not([aria-disabled='true']) {
+  transform: none;
+  background: var(--row-fill-pressed);
 }

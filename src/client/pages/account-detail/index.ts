@@ -530,7 +530,7 @@ const quickActionsView = (data: DetailData, isGuarded: boolean, h: H): Html => {
 }
 
 const archivedBannerView = (h: H): Html =>
-  Ui.glassCard(
+  Ui.card(
     h,
     [h.Class('account-detail-banner'), h.Role('status')],
     [

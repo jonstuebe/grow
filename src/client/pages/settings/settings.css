@@ -1,4 +1,4 @@
-/* Settings page (/settings): iOS inset grouped list on glass. Prefix `settings-`. */
+/* Settings page (/settings): iOS inset grouped list. Prefix `settings-`. */
 
 .settings-group {
   display: flex;
@@ -31,7 +31,7 @@
 
 .settings-row.ui-pressable:active:not([disabled]) {
   transform: none;
-  background: var(--glass-fill-pressed);
+  background: var(--row-fill-pressed);
 }
 
 .settings-row.ui-pressable[disabled] { opacity: 1; cursor: progress; }

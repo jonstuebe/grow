@@ -18,7 +18,7 @@ export const accountRow = <Message>(h: HtmlBuilder<Message>, config: { account: 
 
   // No fill element at 0% (goal-less or empty): its edge line would show as a sliver.
   return h.a(
-    [h.Href(config.href), h.Class('ui-glass ui-pressable ui-account-row')],
+    [h.Href(config.href), h.Class('ui-surface ui-pressable ui-account-row')],
     [
       ...(fillPercent > 0
         ? [
