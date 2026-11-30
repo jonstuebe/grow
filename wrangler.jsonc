@@ -4,6 +4,10 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Only reachable at the custom domain, which Cloudflare Access protects.
+  "routes": [{ "pattern": "grow.jonstuebe.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     // SPA: unknown paths serve index.html; /api/* always hits the Worker first.
     "not_found_handling": "single-page-application",
@@ -19,8 +23,8 @@
     "ENVIRONMENT": "production",
     "DEV_USER_EMAIL": "",
     // Cloudflare Access team domain, e.g. "myteam.cloudflareaccess.com".
-    "TEAM_DOMAIN": "",
+    "TEAM_DOMAIN": "jonstuebe.cloudflareaccess.com",
     // Cloudflare Access application AUD tag.
-    "POLICY_AUD": ""
+    "POLICY_AUD": "961d950cf564a1adc3440ea4f4c4f2680ccabdf204fdaa568fe59413d29d6496"
   }
 }
