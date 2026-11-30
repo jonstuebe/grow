@@ -27,7 +27,8 @@
   border-color: color-mix(in srgb, var(--color-red) 70%, transparent);
 }
 
-.ui-field-row:focus-within {
+/* Only text entry outlines the row; a focused switch keeps its own focus ring. */
+.ui-field-row:has(input:focus) {
   border-color: var(--color-blue);
 }
 
@@ -126,6 +127,8 @@
   border-radius: var(--radius-circle);
   background: var(--fill-primary);
   cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 200ms ease;
 }
 
@@ -152,6 +155,20 @@
 }
 
 .ui-switch[aria-checked='true'] .ui-switch-thumb { transform: translateX(20px); }
+
+/* Pressed: the knob stretches toward the middle, like UISwitch. */
+.ui-switch.is-pressed .ui-switch-thumb {
+  width: 34px;
+  transform: translateX(var(--switch-knob-x, 0px));
+  transition:
+    width 200ms var(--ease-spring),
+    transform 200ms var(--ease-spring);
+}
+
+/* Dragging: the knob follows the finger; the track colour follows the side it is nearer. */
+.ui-switch.is-dragging .ui-switch-thumb { transition: width 200ms var(--ease-spring); }
+.ui-switch.is-pressed[data-drag-on='true'] { background: var(--color-green); }
+.ui-switch.is-pressed[data-drag-on='false'] { background: var(--fill-primary); }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-switch,

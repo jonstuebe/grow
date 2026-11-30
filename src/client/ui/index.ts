@@ -10,3 +10,8 @@ export * from './form-field'
 export * from './glass'
 export * from './icons'
 export * from './keypad'
+export { installSwitchGesture } from './switch-gesture'
+
+import { installSwitchGesture } from './switch-gesture'
+
+installSwitchGesture()
