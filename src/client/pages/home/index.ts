@@ -121,12 +121,19 @@ export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscri
 const settingsLink = (h: HtmlBuilder<Message>): Html =>
   Ui.iconLink(h, { href: settingsRouter(), icon: 'gear', label: 'Settings' })
 
-const accountLineView = (account: Account, h: HtmlBuilder<Message>): Html =>
+/** What the root tells the view: the account open beside the sidebar on wide screens, if any. */
+export type ViewInputs = Readonly<{ maybeSelectedAccountId: Option.Option<string> }>
+
+const accountLineView = (account: Account, viewInputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
   h.keyed('div')(
     account.id,
     [h.Class('ui-account-line')],
     [
-      Ui.accountRow(h, { account, href: accountDetailRouter({ accountId: account.id }) }),
+      Ui.accountRow(h, {
+        account,
+        href: accountDetailRouter({ accountId: account.id }),
+        isSelected: Option.contains(viewInputs.maybeSelectedAccountId, account.id),
+      }),
       Ui.iconLink(h, {
         href: withdrawRouter({ accountId: account.id }),
         icon: 'minus',
@@ -155,11 +162,11 @@ const emptyView = (h: HtmlBuilder<Message>): Html =>
     ],
   })
 
-const accountsView = (data: HomeData, h: HtmlBuilder<Message>): Html =>
+const accountsView = (data: HomeData, viewInputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
   Array.match(data.accounts, {
     onEmpty: () => emptyView(h),
     onNonEmpty: (accounts) =>
-      h.section([h.Class('ui-list'), h.AriaLabel('Accounts')], Array.map(accounts, (account) => accountLineView(account, h))),
+      h.section([h.Class('ui-list'), h.AriaLabel('Accounts')], Array.map(accounts, (account) => accountLineView(account, viewInputs, h))),
   })
 
 const toolbarView = (maybeData: Option.Option<HomeData>, h: HtmlBuilder<Message>): Html => {
@@ -188,15 +195,15 @@ const headerView = (maybeData: Option.Option<HomeData>, h: HtmlBuilder<Message>)
     },
   )
 
-export const view = Submodel.defineView<Model, Message>((model, h): Html => {
+export const view = Submodel.defineView<Model, Message, ViewInputs>((model, viewInputs, h): Html => {
   const maybeData = AsyncData.getData(model.data)
   const content = AsyncData.match(model.data, {
     onIdle: () => Ui.loadingState(h),
     onLoading: () => Ui.loadingState(h),
-    onRefreshing: (data) => accountsView(data, h),
+    onRefreshing: (data) => accountsView(data, viewInputs, h),
     onFailure: (error) => Ui.errorState(h, { message: error, maybeRetry: Option.some(Message.ClickedRetry()) }),
-    onStale: ({ data }) => accountsView(data, h),
-    onSuccess: (data) => accountsView(data, h),
+    onStale: ({ data }) => accountsView(data, viewInputs, h),
+    onSuccess: (data) => accountsView(data, viewInputs, h),
   })
   return Ui.page(h, {
     header: headerView(maybeData, h),
