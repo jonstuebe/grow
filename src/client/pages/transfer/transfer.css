@@ -33,7 +33,7 @@
   gap: var(--space-md);
   min-height: 64px;
   padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-xxl);
   background: var(--fill-quaternary);
   text-align: left;
 }

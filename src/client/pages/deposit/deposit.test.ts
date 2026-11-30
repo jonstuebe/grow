@@ -126,3 +126,13 @@ describe('keyboardIntentFromKey', () => {
     expect(keyboardIntentFromKey('Tab')).toEqual(Option.none())
   })
 })
+
+describe('deposit update: late responses', () => {
+  it('ignores an account fetched for a previous route', () => {
+    const start = init({ accountId: 'a1' }).model
+    const other = { ...account, id: 'b2', name: 'Other' }
+    expect(update(start, Message.SucceededFetchAccount({ account: other })).model.account._tag).toBe('Loading')
+    expect(update(start, Message.FailedFetchAccount({ accountId: 'b2', error: 'x' })).model.account._tag).toBe('Loading')
+    expect(update(start, Message.SucceededFetchAccount({ account })).model.account._tag).toBe('Success')
+  })
+})

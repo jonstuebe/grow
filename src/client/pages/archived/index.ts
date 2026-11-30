@@ -8,9 +8,9 @@ import { modifyFields } from 'foldkit/struct'
 
 import { Account } from '../../../shared/entities'
 import * as Api from '../../api'
+import * as Live from '../../live'
 import { accountDetailRouter, homeRouter } from '../../route'
 import * as Ui from '../../ui'
-import * as Dialog from '../account-detail/dialog'
 
 import './archived.css'
 
@@ -54,6 +54,7 @@ export const Message = defineMessageUnion({
   FailedMutation: { error: Schema.String },
   CompletedNavigate: {},
   CompletedFocus: {},
+  ReceivedLiveChange: {},
 })
 export type Message = typeof Message.Type
 
@@ -97,7 +98,7 @@ export const NavigateBack = Command.define('NavigateBack', {
 
 export const FocusDialog = Command.define('FocusDialog', {
   messages: [Message.CompletedFocus],
-  execute: Dialog.focusCancel.pipe(Effect.as(Message.CompletedFocus())),
+  execute: Ui.focusDialog.pipe(Effect.as(Message.CompletedFocus())),
 })
 
 // INIT
@@ -182,18 +183,27 @@ export const update = (model: Model, message: Message) =>
     }),
     CompletedNavigate: () => ({ model }),
     CompletedFocus: () => ({ model }),
+    // Another tab or device wrote: re-fetch quietly, keeping what's on screen.
+    ReceivedLiveChange: () => ({ model, commands: [FetchArchived()] }),
   })
 
 // SUBSCRIPTION
 
 export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscription.make<Model, Message>()(
   (entry) => ({
+    archivedLive: entry(
+      {},
+      {
+        modelToDependencies: () => ({}),
+        dependenciesToStream: () => Live.changes.pipe(Stream.map(() => Message.ReceivedLiveChange())),
+      },
+    ),
     archivedEscape: entry(
       { hasDialog: Schema.Boolean },
       {
         modelToDependencies: (model) => ({ hasDialog: Option.isSome(model.maybeConfirmation) }),
         dependenciesToStream: ({ hasDialog }) =>
-          hasDialog ? Dialog.escapeKeyStream(Message.DismissedConfirmation()) : Stream.empty,
+          hasDialog ? Ui.escapeKeyStream(Message.DismissedConfirmation()) : Stream.empty,
       },
     ),
   }),
@@ -251,8 +261,8 @@ const listView = (model: Model, accounts: ReadonlyArray<Account>, h: H): Html =>
       h.section(
         [h.Class('ui-list'), h.AriaLabel('Archived accounts')],
         [
-          ...Dialog.maybeView(model.maybeActionError, (error) =>
-            h.p([h.Class('archived-error'), h.Role('alert')], [error]),
+          ...Ui.maybeView(model.maybeActionError, (error) =>
+            h.div([h.Class('archived-error')], [Ui.fieldError(h, { message: error })]),
           ),
           ...Array.map(nonEmpty, (account) => rowView(account, model.maybePendingId, h)),
         ],
@@ -262,7 +272,7 @@ const listView = (model: Model, accounts: ReadonlyArray<Account>, h: H): Html =>
 const confirmationView = (confirmation: Confirmation, h: H): Html =>
   Confirmation.match(confirmation, {
     ConfirmRestore: ({ account }) =>
-      Dialog.alertDialog(h, {
+      Ui.alertDialog(h, {
         id: 'archived-restore',
         title: 'Restore Account',
         message: `Are you sure you want to restore "${account.name}"? This will move it back to your accounts list.`,
@@ -273,7 +283,7 @@ const confirmationView = (confirmation: Confirmation, h: H): Html =>
         onDismiss: Message.DismissedConfirmation(),
       }),
     ConfirmDelete: ({ account }) =>
-      Dialog.actionSheet(h, {
+      Ui.actionSheet(h, {
         id: 'archived-delete',
         title: `Delete "${account.name}"?`,
         message: 'This account and its transactions will be permanently deleted. This can’t be undone.',
@@ -291,17 +301,15 @@ export const view = Submodel.defineView<Model, Message>((model, h): Html => {
     onStale: ({ data }) => listView(model, data, h),
     onSuccess: (accounts) => listView(model, accounts, h),
   })
-  return h.div(
-    [h.Class('archived')],
-    [
-      Ui.page(h, {
+  return Ui.withDialog(h, {
+    className: 'archived',
+    page: Ui.page(h, {
         header: Ui.largeTitleHeader(h, {
           title: 'Archived',
           leading: [Ui.iconButton(h, { onClick: Message.ClickedBack(), icon: 'chevronLeft', label: 'Back' })],
         }),
         content: [content],
       }),
-      ...Dialog.maybeView(model.maybeConfirmation, (confirmation) => confirmationView(confirmation, h)),
-    ],
-  )
+    maybeDialog: Option.map(model.maybeConfirmation, (confirmation) => confirmationView(confirmation, h)),
+  })
 })

@@ -11,10 +11,4 @@
 
 .archived-row[data-pending='true'] { opacity: 0.5; }
 
-.archived-error {
-  margin: 0;
-  text-align: center;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--color-red);
-}
+.archived-error { text-align: center; }

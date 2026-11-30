@@ -113,3 +113,13 @@ describe('withdraw update: saving', () => {
     ])
   })
 })
+
+describe('withdraw update: late responses', () => {
+  it('ignores an account fetched for a previous route', () => {
+    const start = init({ accountId: account.id }).model
+    const other = { ...account, id: 'other-account' }
+    expect(update(start, Message.SucceededFetchAccount({ account: other })).model.account._tag).toBe('Loading')
+    expect(update(start, Message.FailedFetchAccount({ accountId: 'other-account', error: 'x' })).model.account._tag).toBe('Loading')
+    expect(update(start, Message.SucceededFetchAccount({ account })).model.account._tag).toBe('Success')
+  })
+})

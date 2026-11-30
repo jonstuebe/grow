@@ -7,6 +7,7 @@ import { back } from 'foldkit/navigation'
 import { Account, Transaction } from '../../../shared/entities'
 import { formatCurrency } from '../../../shared/format'
 import * as Api from '../../api'
+import * as Live from '../../live'
 import { depositRouter } from '../../route'
 import * as Ui from '../../ui'
 import {
@@ -27,6 +28,7 @@ import './transactions.css'
  * `app/transactions.tsx`: the account's history grouped by day with signed
  * amounts, transfers naming the other account, and delete with confirmation
  * (tap a row, or "Undo" in the header for the newest one, like the RN app).
+ * Live updates re-fetch the history when another tab or device writes.
  */
 
 // MODEL
@@ -62,8 +64,10 @@ export type Model = typeof Model.Type
 export const Message = defineMessageUnion({
   ClickedBack: {},
   CompletedNavigateBack: {},
-  SucceededFetchTransactions: { data: TransactionsData },
-  FailedFetchTransactions: { error: Schema.String },
+  SucceededFetchTransactions: { accountId: Schema.String, data: TransactionsData },
+  FailedFetchTransactions: { accountId: Schema.String, error: Schema.String },
+  ReceivedLiveChange: {},
+  CompletedFocus: {},
   ClickedRetry: {},
   ClickedTransaction: { transactionId: Schema.String },
   ClickedUndoLast: {},
@@ -91,10 +95,11 @@ export const FetchTransactions = Command.define('FetchTransactions', {
     ).pipe(
       Effect.map(([account, transactions, active, archived, fetchedAt]) =>
         Message.SucceededFetchTransactions({
+          accountId,
           data: { account, transactions, knownAccounts: [...active, ...archived], fetchedAt },
         }),
       ),
-      Effect.catch((error) => Effect.succeed(Message.FailedFetchTransactions({ error: error.message }))),
+      Effect.catch((error) => Effect.succeed(Message.FailedFetchTransactions({ accountId, error: error.message }))),
       Effect.provide(Api.layer),
     ),
 })
@@ -108,6 +113,11 @@ export const DeleteTransaction = Command.define('DeleteTransaction', {
       Effect.catch((error) => Effect.succeed(Message.FailedDeleteTransaction({ error: error.message }))),
       Effect.provide(Api.layer),
     ),
+})
+
+export const FocusDialog = Command.define('FocusDialog', {
+  messages: [Message.CompletedFocus],
+  execute: Ui.focusDialog.pipe(Effect.as(Message.CompletedFocus())),
 })
 
 // INIT
@@ -132,7 +142,18 @@ const openConfirm = (model: Model, transactionId: string, isUndoLast: boolean): 
     ...model,
     maybePendingDelete: Option.some({ transactionId, isUndoLast, isDeleting: false, maybeError: Option.none() }),
   },
+  commands: [FocusDialog()],
 })
+
+/** Closes a confirmation whose transaction is gone (deleted elsewhere), unless its delete is running. */
+const dropMissingPending = (
+  maybePending: Option.Option<PendingDelete>,
+  data: TransactionsData,
+): Option.Option<PendingDelete> =>
+  Option.filter(
+    maybePending,
+    (pending) => pending.isDeleting || data.transactions.some((transaction) => transaction.id === pending.transactionId),
+  )
 
 const modifyPending = (model: Model, f: (pending: PendingDelete) => PendingDelete): Model => ({
   ...model,
@@ -143,18 +164,32 @@ export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     ClickedBack: () => ({ model, commands: [NavigateBack()] }),
     CompletedNavigateBack: () => ({ model }),
-    SucceededFetchTransactions: ({ data }) => ({
-      model: { ...model, data: TransactionsAsyncData.Success({ data }) },
-    }),
-    FailedFetchTransactions: ({ error }) => ({
-      model: {
-        ...model,
-        data: Option.match(AsyncData.getData(model.data), {
-          onNone: () => TransactionsAsyncData.Failure({ error }),
-          onSome: (data) => TransactionsAsyncData.Stale({ data, error }),
-        }),
-      },
-    }),
+    // A late response for another account (the person navigated on) is dropped.
+    SucceededFetchTransactions: ({ accountId, data }) =>
+      accountId !== model.accountId
+        ? { model }
+        : {
+            model: {
+              ...model,
+              data: TransactionsAsyncData.Success({ data }),
+              maybePendingDelete: dropMissingPending(model.maybePendingDelete, data),
+            },
+          },
+    FailedFetchTransactions: ({ accountId, error }) =>
+      accountId !== model.accountId
+        ? { model }
+        : {
+            model: {
+              ...model,
+              data: Option.match(AsyncData.getData(model.data), {
+                onNone: () => TransactionsAsyncData.Failure({ error }),
+                onSome: (data) => TransactionsAsyncData.Stale({ data, error }),
+              }),
+            },
+          },
+    // Another tab or device wrote: re-fetch quietly, keeping what's on screen.
+    ReceivedLiveChange: () => ({ model, commands: [FetchTransactions({ accountId: model.accountId })] }),
+    CompletedFocus: () => ({ model }),
     ClickedRetry: () => ({
       model: { ...model, data: TransactionsAsyncData.Loading() },
       commands: [FetchTransactions({ accountId: model.accountId })],
@@ -201,20 +236,22 @@ export const update = (model: Model, message: Message) =>
 
 // SUBSCRIPTION
 
-/** Escape cancels the delete confirmation while it is open. */
+/** Live updates, and Escape cancels the delete confirmation while it is open. */
 export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscription.make<Model, Message>()(
   (entry) => ({
+    transactionsLive: entry(
+      {},
+      {
+        modelToDependencies: () => ({}),
+        dependenciesToStream: () => Live.changes.pipe(Stream.map(() => Message.ReceivedLiveChange())),
+      },
+    ),
     transactionsEscape: entry(
       { isConfirming: Schema.Boolean },
       {
         modelToDependencies: (model) => ({ isConfirming: Option.isSome(model.maybePendingDelete) }),
         dependenciesToStream: ({ isConfirming }) =>
-          isConfirming
-            ? Stream.fromEventListener<KeyboardEvent>(document, 'keydown').pipe(
-                Stream.filter((event) => event.key === 'Escape'),
-                Stream.map(() => Message.ClickedCancelDelete()),
-              )
-            : Stream.empty,
+          isConfirming ? Ui.escapeKeyStream(Message.ClickedCancelDelete()) : Stream.empty,
       },
     ),
   }),
@@ -293,7 +330,7 @@ const groupView = (group: DayGroup, h: HtmlBuilder<Message>): Html =>
     group.key,
     [h.Class('transactions-group'), h.AriaLabel(group.label)],
     [
-      h.div([h.Class('transactions-group-label')], [Ui.sectionLabel(h, group.label)]),
+      Ui.sectionHeader(h, group.label),
       h.ul([h.Class('ui-glass transactions-list')], group.lines.map((line) => lineView(line, h))),
     ],
   )
@@ -350,61 +387,22 @@ const confirmView = (model: Model, data: TransactionsData, pending: PendingDelet
     Array.findFirst(data.transactions, (transaction) => transaction.id === pending.transactionId),
     (transaction) => describeTransaction(transaction, model.accountId, accountNames(data.knownAccounts)),
   )
-  const title = pending.isUndoLast ? 'Undo Last Transaction' : 'Delete Transaction'
-  return h.div(
-    [h.Class('transactions-scrim')],
-    [
-      h.div([h.Class('transactions-scrim-dismiss'), h.OnClick(Message.ClickedCancelDelete())], []),
-      h.div(
-        [
-          h.Class('ui-glass ui-glass--strong transactions-alert'),
-          h.Role('alertdialog'),
-          h.AriaModal(true),
-          h.AriaLabelledBy('transactions-alert-title'),
-          h.AriaDescribedBy('transactions-alert-message'),
-        ],
-        [
-          h.div(
-            [h.Class('transactions-alert-body')],
-            [
-              h.h2([h.Id('transactions-alert-title'), h.Class('ui-text-headline transactions-alert-title')], [title]),
-              h.p(
-                [h.Id('transactions-alert-message'), h.Class('ui-text-footnote transactions-alert-message')],
-                [Option.match(maybeLine, { onNone: () => 'This action cannot be undone.', onSome: confirmationMessage })],
-              ),
-              ...Option.match(pending.maybeError, {
-                onNone: () => [],
-                onSome: (error) => [h.p([h.Class('ui-text-footnote ui-text-danger transactions-alert-error'), h.Role('alert')], [error])],
-              }),
-            ],
-          ),
-          h.div(
-            [h.Class('transactions-alert-actions')],
-            [
-              h.button(
-                [
-                  h.Type('button'),
-                  h.Class('transactions-alert-button'),
-                  h.Disabled(pending.isDeleting),
-                  h.OnClick(Message.ClickedCancelDelete()),
-                ],
-                ['Cancel'],
-              ),
-              h.button(
-                [
-                  h.Type('button'),
-                  h.Class('transactions-alert-button transactions-alert-button--destructive'),
-                  h.Disabled(pending.isDeleting),
-                  h.OnClick(Message.ClickedConfirmDelete()),
-                ],
-                [pending.isDeleting ? 'Deleting…' : 'Delete'],
-              ),
-            ],
-          ),
-        ],
-      ),
+  return Ui.alertDialog(h, {
+    id: 'transactions-delete',
+    title: pending.isUndoLast ? 'Undo Last Transaction' : 'Delete Transaction',
+    message: Option.match(maybeLine, { onNone: () => 'This action cannot be undone.', onSome: confirmationMessage }),
+    maybeError: pending.maybeError,
+    actions: [
+      { label: 'Cancel', style: 'Cancel', onClick: Message.ClickedCancelDelete(), isDisabled: pending.isDeleting },
+      {
+        label: pending.isDeleting ? 'Deleting…' : 'Delete',
+        style: 'Destructive',
+        onClick: Message.ClickedConfirmDelete(),
+        isDisabled: pending.isDeleting,
+      },
     ],
-  )
+    onDismiss: Message.ClickedCancelDelete(),
+  })
 }
 
 export const view = Submodel.defineView<Model, Message>((model, h): Html => {
@@ -421,10 +419,9 @@ export const view = Submodel.defineView<Model, Message>((model, h): Html => {
   const maybeConfirm = Option.flatMap(model.maybePendingDelete, (pending) =>
     Option.map(maybeData, (data) => confirmView(model, data, pending, h)),
   )
-  return h.div(
-    [h.Class('transactions-root')],
-    [
-      Ui.page(h, {
+  return Ui.withDialog(h, {
+    className: 'transactions-root',
+    page: Ui.page(h, {
         header: Ui.largeTitleHeader(h, {
           title: 'Transactions',
           ...Option.match(maybeData, {
@@ -438,7 +435,6 @@ export const view = Submodel.defineView<Model, Message>((model, h): Html => {
         }),
         content: [content],
       }),
-      ...Option.toArray(maybeConfirm),
-    ],
-  )
+    maybeDialog: maybeConfirm,
+  })
 })

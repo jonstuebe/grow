@@ -36,8 +36,9 @@ const otherAccountName = (names: ReadonlyMap<string, string>, maybeId: Option.Op
 /**
  * How a transaction reads on `accountId`'s history. A transfer is one row
  * shared by both accounts: it is "Transfer to X" (−) on the source and
- * "Transfer from X" (+) on the destination. A deleted destination has
- * `relatedAccountId = None` and reads "Transfer to Deleted Account".
+ * "Transfer from X" (+) on the destination. A transfer with no destination
+ * (`relatedAccountId = None`, only in old imported data; deleting an account
+ * now rewrites its transfers) reads "Transfer to Deleted Account".
  */
 export const describeTransaction = (
   transaction: Transaction,

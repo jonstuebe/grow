@@ -42,7 +42,7 @@ export const canSubmit = (model: Model): boolean =>
 
 export const Message = defineMessageUnion({
   SucceededFetchAccount: { account: Account },
-  FailedFetchAccount: { error: Schema.String },
+  FailedFetchAccount: { accountId: Schema.String, error: Schema.String },
   ClickedRetry: {},
   PressedKey: { key: Ui.KeypadKey },
   ClickedSave: {},
@@ -61,7 +61,7 @@ export const FetchAccount = Command.define('FetchAccount', {
   execute: ({ accountId }) =>
     Api.getAccount(accountId).pipe(
       Effect.map((account) => Message.SucceededFetchAccount({ account })),
-      Effect.catch((error) => Effect.succeed(Message.FailedFetchAccount({ error: error.message }))),
+      Effect.catch((error) => Effect.succeed(Message.FailedFetchAccount({ accountId, error: error.message }))),
       Effect.provide(Api.layer),
     ),
 })
@@ -112,18 +112,25 @@ const submit = (model: Model): UpdateReturn =>
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    SucceededFetchAccount: ({ account }) => ({
-      model: modifyFields(model, { account: () => AccountAsyncData.Success({ data: account }) }),
-    }),
-    FailedFetchAccount: ({ error }) => ({
-      model: modifyFields(model, {
-        account: (current) =>
-          Option.match(AsyncData.getData(current), {
-            onNone: () => AccountAsyncData.Failure({ error }),
-            onSome: (data) => AccountAsyncData.Stale({ data, error }),
-          }),
-      }),
-    }),
+    // A late response for another account (the person navigated on) is dropped.
+    SucceededFetchAccount: ({ account }) =>
+      account.id !== model.accountId
+        ? { model }
+        : {
+            model: modifyFields(model, { account: () => AccountAsyncData.Success({ data: account }) }),
+          },
+    FailedFetchAccount: ({ accountId, error }) =>
+      accountId !== model.accountId
+        ? { model }
+        : {
+            model: modifyFields(model, {
+              account: (current) =>
+                Option.match(AsyncData.getData(current), {
+                  onNone: () => AccountAsyncData.Failure({ error }),
+                  onSome: (data) => AccountAsyncData.Stale({ data, error }),
+                }),
+            }),
+          },
     ClickedRetry: () => ({
       model: modifyFields(model, { account: () => AccountAsyncData.Loading() }),
       commands: [FetchAccount({ accountId: model.accountId })],

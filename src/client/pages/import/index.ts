@@ -247,14 +247,14 @@ const previewView = (preview: ImportPreview, h: HtmlBuilder<Message>): Html =>
           ),
         ],
       ),
-      h.div([h.Class('ui-glass ui-glass-card import-stats')], [
+      Ui.glassCard(h, [h.Class('import-stats')], [
         statRow(h, 'Accounts', String(preview.accountCount)),
         statRow(h, 'Transactions', String(preview.transactionCount)),
       ]),
       h.section(
         [h.Class('import-section'), h.AriaLabel('Accounts to import')],
         [
-          h.div([h.Class('import-section-label')], [Ui.sectionLabel(h, 'Accounts to import')]),
+          Ui.sectionHeader(h, 'Accounts to import'),
           ...preview.accounts.map((account) => previewAccountView(account, h)),
         ],
       ),
@@ -294,7 +294,7 @@ const resultView = (result: ImportResult, h: HtmlBuilder<Message>): Html =>
       checkBadge(h, 'Large'),
       h.h2([h.Class('ui-text-title2 import-heading')], ['Import Complete!']),
       h.p([h.Class('ui-text-body ui-text-secondary import-copy')], [importResultSummary(result)]),
-      h.div([h.Class('ui-glass ui-glass-card import-stats import-result-stats')], [
+      Ui.glassCard(h, [h.Class('import-stats import-result-stats')], [
         h.div(
           [h.Class('import-result-grid')],
           [

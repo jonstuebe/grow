@@ -80,23 +80,19 @@ export const navBar = <Message>(
   h: HtmlBuilder<Message>,
   config: { title: string; onClose: Message; onSubmit: Message; isSubmitEnabled: boolean; isSaving: boolean },
 ): Html =>
-  h.div(
-    [h.Class('money-nav')],
-    [
-      Ui.navBar(h, {
-        leading: [Ui.iconButton(h, { onClick: config.onClose, icon: 'xmark', label: 'Cancel' })],
-        trailing: [
-          Ui.iconButton(h, {
-            onClick: config.onSubmit,
-            icon: 'checkmark',
-            label: config.isSaving ? 'Saving…' : config.title,
-            tone: 'Primary',
-            isDisabled: !config.isSubmitEnabled,
-          }),
-        ],
+  Ui.navBar(h, {
+    title: config.title,
+    leading: [Ui.iconButton(h, { onClick: config.onClose, icon: 'xmark', label: 'Cancel' })],
+    trailing: [
+      Ui.iconButton(h, {
+        onClick: config.onSubmit,
+        icon: 'checkmark',
+        label: config.isSaving ? 'Saving…' : config.title,
+        tone: 'Primary',
+        isDisabled: !config.isSubmitEnabled,
       }),
     ],
-  )
+  })
 
 export type BalanceTone = 'Blue' | 'Red'
 
@@ -148,7 +144,7 @@ export const labeledSection = <Message>(
   h: HtmlBuilder<Message>,
   label: string,
   children: ReadonlyArray<Html>,
-): Html => h.div([h.Class('money-section')], [Ui.sectionLabel(h, label), ...children])
+): Html => h.div([h.Class('money-section')], [Ui.sectionHeader(h, label), ...children])
 
 /**
  * Page body: the amount + account content at the top, keypad pinned to the

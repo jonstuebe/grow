@@ -33,6 +33,38 @@ export type LiveChange = {
 const PING_INTERVAL_MS = 30_000
 const BACKOFF_BASE_MS = 500
 const BACKOFF_MAX_MS = 30_000
+/** Failed connects in a row before the "Reconnecting…" hint shows. */
+export const HINT_AFTER_FAILURES = 3
+
+/**
+ * A small non-blocking pill at the bottom of the screen while the socket keeps
+ * failing. Sockets give no HTTP status, so an expired Access session looks the
+ * same as a network outage; the pill's "Reload" re-runs the Access sign-in when
+ * that is the cause. Plain DOM, outside the Foldkit view: it belongs to the
+ * connection, not to any page, and goes away on the next successful connect.
+ */
+const HINT_ID = 'live-hint'
+const showHint = (): void => {
+  if (document.getElementById(HINT_ID) !== null) {
+    return
+  }
+  const hint = document.createElement('div')
+  hint.id = HINT_ID
+  hint.className = 'live-hint'
+  hint.setAttribute('role', 'status')
+  const text = document.createElement('span')
+  text.textContent = 'Reconnecting… Changes from other devices may not show.'
+  const reload = document.createElement('button')
+  reload.type = 'button'
+  reload.className = 'live-hint__action'
+  reload.textContent = 'Reload'
+  reload.addEventListener('click', () => globalThis.location.reload())
+  hint.append(text, reload)
+  document.body.append(hint)
+}
+const hideHint = (): void => {
+  document.getElementById(HINT_ID)?.remove()
+}
 
 /** Delay before reconnect attempt `attempt` (0-based), before jitter. */
 export const backoffDelayMs = (attempt: number): number =>
@@ -74,6 +106,7 @@ export const changes: Stream.Stream<LiveChange> = Stream.callback<LiveChange>((q
     let pingTimer: ReturnType<typeof setInterval> | undefined
     let retryTimer: ReturnType<typeof setTimeout> | undefined
     let attempt = 0
+    let failuresInARow = 0
     let hasConnected = false
     let stopped = false
 
@@ -102,8 +135,12 @@ export const changes: Stream.Stream<LiveChange> = Stream.callback<LiveChange>((q
       }
       const current = new WebSocket(url)
       socket = current
+      let opened = false
       current.addEventListener('open', () => {
+        opened = true
         attempt = 0
+        failuresInARow = 0
+        hideHint()
         if (hasConnected) {
           Queue.offerUnsafe(queue, { reason: 'reconnected', at: Date.now() })
         }
@@ -129,6 +166,12 @@ export const changes: Stream.Stream<LiveChange> = Stream.callback<LiveChange>((q
         }
         clearInterval(pingTimer)
         pingTimer = undefined
+        if (!opened) {
+          failuresInARow += 1
+          if (failuresInARow >= HINT_AFTER_FAILURES) {
+            showHint()
+          }
+        }
         scheduleReconnect()
       })
       // An `error` is always followed by `close`, which reconnects.
@@ -156,6 +199,7 @@ export const changes: Stream.Stream<LiveChange> = Stream.callback<LiveChange>((q
         clearTimers()
         globalThis.removeEventListener('online', wakeUp)
         document.removeEventListener('visibilitychange', wakeUp)
+        hideHint()
         socket?.close(1000, 'unsubscribed')
         socket = undefined
       }),

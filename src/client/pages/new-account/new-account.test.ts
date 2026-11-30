@@ -63,7 +63,7 @@ describe('new account update', () => {
     const touched = update(init().model, Message.ToggledGoal()).model
     const asked = update(touched, Message.ClickedClose())
     expect(asked.model.isConfirmingDiscard).toBe(true)
-    expect(commandNames(asked)).toEqual([])
+    expect(commandNames(asked)).toEqual(['FocusDialog'])
     expect(update(asked.model, Message.ClickedKeepEditing()).model.isConfirmingDiscard).toBe(false)
     expect(commandNames(update(asked.model, Message.ClickedDiscard()))).toEqual(['NavigateBack'])
   })

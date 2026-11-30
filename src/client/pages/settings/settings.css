@@ -7,13 +7,11 @@
   margin-bottom: var(--space-xl);
 }
 
-.settings-group-label { padding-left: var(--space-lg); }
-
 .settings-list {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--radius-xxxl);
+  border-radius: var(--radius-xxl);
 }
 
 .settings-row {

@@ -120,8 +120,6 @@
   gap: var(--space-md);
 }
 
-.import-section-label { padding-left: var(--space-md); }
-
 .import-account {
   display: flex;
   align-items: center;

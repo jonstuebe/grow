@@ -40,12 +40,23 @@ const pillChildren = <Message>(h: HtmlBuilder<Message>, label: string, maybeIcon
   h.span([h.Style({ position: 'relative', zIndex: '2' })], [label]),
 ]
 
-/** A glass surface (`div.ui-glass.ui-glass-card`). Add your own attributes and children. */
+const isClassAttribute = <Message>(
+  attribute: Attribute<Message>,
+): attribute is Extract<Attribute<Message>, { readonly _tag: 'Class' }> => attribute._tag === 'Class'
+
+/**
+ * A glass surface (`div.ui-glass.ui-glass-card`). Add your own attributes and
+ * children; any `h.Class(...)` you pass is merged with the glass classes.
+ */
 export const glassCard = <Message>(
   h: HtmlBuilder<Message>,
   attributes: ReadonlyArray<Attribute<Message>>,
   children: ReadonlyArray<Html | string>,
-): Html => h.div([h.Class('ui-glass ui-glass-card'), ...attributes], children)
+): Html => {
+  const extraClasses = attributes.filter(isClassAttribute).map((attribute) => attribute.value)
+  const rest = attributes.filter((attribute) => !isClassAttribute(attribute))
+  return h.div([h.Class(clsx('ui-glass ui-glass-card', ...extraClasses)), ...rest], children)
+}
 
 /** Capsule glass link, e.g. "Create Goal". */
 export const pillLink = <Message>(
@@ -169,7 +180,7 @@ export const navBar = <Message>(
   config: { title?: string; leading?: ReadonlyArray<Html>; trailing?: ReadonlyArray<Html> },
 ): Html =>
   h.header(
-    [h.Class('ui-header-bar')],
+    [h.Class('ui-header-bar ui-nav-bar')],
     [
       h.div([h.Class('ui-header-bar-slot')], config.leading ?? []),
       h.div([h.Class('ui-header-bar-title')], [config.title ?? '']),
@@ -213,6 +224,10 @@ export const page = <Message>(
 /** Uppercase caption label ("AMOUNT", "WITHDRAW FROM"). */
 export const sectionLabel = <Message>(h: HtmlBuilder<Message>, text: string): Html =>
   h.span([h.Class('ui-text-section-label')], [text])
+
+/** A {@link sectionLabel} above a list or group, inset to line up with the rows' text. */
+export const sectionHeader = <Message>(h: HtmlBuilder<Message>, text: string): Html =>
+  h.div([h.Class('ui-section-header')], [sectionLabel(h, text)])
 
 /** iOS activity indicator. */
 export const spinner = <Message>(h: HtmlBuilder<Message>): Html =>

@@ -1,12 +1,10 @@
 import { Option, Schema } from 'effect'
 import type { Html, HtmlBuilder } from 'foldkit/html'
 
-import { type CreateAccountRequest, type UpdateAccountRequest, ValidationMessage } from '../../../shared/api'
-import type { Account } from '../../../shared/entities'
-import { type Cents, centsToAmountString, parseAmountToCents } from '../../../shared/money'
-import * as Ui from '../../ui'
-
-import './form.css'
+import { type CreateAccountRequest, type UpdateAccountRequest, ValidationMessage } from '../shared/api'
+import type { Account } from '../shared/entities'
+import { type Cents, centsToAmountString, centsToGroupedAmountString, parseTypedAmountToCents } from '../shared/money'
+import * as Ui from './ui'
 
 /**
  * The account form shared by `/new` and `/accounts/:id`: a port of the RN
@@ -15,7 +13,8 @@ import './form.css'
  * unsaved-changes prompt, and the iOS form-row views (`FormField`).
  *
  * Amount fields hold the string the person typed; they are only turned into
- * integer cents with `parseAmountToCents` when validating or saving.
+ * integer cents with {@link parseFormAmount} when validating or saving. Out of
+ * focus they show grouped (`12,000`); in focus, the plain number (`12000`).
  */
 
 // STATE
@@ -51,15 +50,29 @@ export const setInitialBalance = (form: AccountForm, initialBalance: string): Ac
 /** RN `INITIALIZE`: replaces the whole state. */
 export const initialize = (_form: AccountForm, next: AccountForm): AccountForm => ({ ...next })
 
+// AMOUNT TEXT
+
+/** Tolerant parse for the form's amount fields (`"$1,000"`, `".50"`, `"12,000"`). */
+export const parseFormAmount = parseTypedAmountToCents
+
+/** Display text for a valid amount (`"12000"` → `"12,000"`); invalid text is returned as is. */
+export const groupAmountText = (text: string): string =>
+  Option.match(parseFormAmount(text), { onNone: () => text, onSome: centsToGroupedAmountString })
+
+/** Editing text for a valid amount (`"12,000"` → `"12000"`). Invalid text is returned as is. */
+export const ungroupAmountText = (text: string): string =>
+  Option.match(parseFormAmount(text), { onNone: () => text, onSome: centsToAmountString })
+
 /** The text a target field shows for a stored goal (`""` when there is none). */
-export const targetAmountText = (targetCents: Cents): string => (targetCents > 0 ? centsToAmountString(targetCents) : '')
+export const targetAmountText = (targetCents: Cents): string =>
+  targetCents > 0 ? centsToGroupedAmountString(targetCents) : ''
 
 /** Form state for editing an existing account (RN `[id].tsx` initialize effect). */
 export const fromAccount = (account: Account): AccountForm => ({
   name: account.name,
   goalEnabled: account.goalEnabled,
   targetAmount: targetAmountText(account.targetCents),
-  initialBalance: centsToAmountString(account.balanceCents),
+  initialBalance: centsToGroupedAmountString(account.balanceCents),
 })
 
 // VALIDATION
@@ -90,14 +103,14 @@ const targetError = (form: AccountForm): Option.Option<string> => {
   if (isBlank(form.targetAmount)) {
     return Option.some(ValidationMessage.targetRequired)
   }
-  return Option.match(parseAmountToCents(form.targetAmount), {
+  return Option.match(parseFormAmount(form.targetAmount), {
     onNone: () => Option.some(InvalidAmountMessage),
     onSome: (cents) => (cents > 0 ? Option.none() : Option.some(ValidationMessage.targetRequired)),
   })
 }
 
 const initialBalanceError = (form: AccountForm): Option.Option<string> =>
-  isBlank(form.initialBalance) || Option.isSome(parseAmountToCents(form.initialBalance))
+  isBlank(form.initialBalance) || Option.isSome(parseFormAmount(form.initialBalance))
     ? Option.none()
     : Option.some(InvalidAmountMessage)
 
@@ -119,7 +132,7 @@ export const fieldFromServer = (field: string): Option.Option<FormField> => {
   return Option.none()
 }
 
-const centsOrZero = (text: string): Cents => Option.getOrElse(parseAmountToCents(text), () => 0)
+const centsOrZero = (text: string): Cents => Option.getOrElse(parseFormAmount(text), () => 0)
 
 /** The create request, or `None` while the form is invalid. */
 export const toCreateRequest = (form: AccountForm): Option.Option<CreateAccountRequest> => {
@@ -170,117 +183,27 @@ export const isNewFormDirty = (form: AccountForm): boolean =>
 export const isEditFormDirty = (form: AccountForm, account: Account): boolean => {
   const isTargetChanged =
     form.goalEnabled &&
-    Option.match(parseAmountToCents(form.targetAmount), {
+    Option.match(parseFormAmount(form.targetAmount), {
       onNone: () => form.targetAmount !== targetAmountText(account.targetCents),
       onSome: (cents) => cents !== account.targetCents,
     })
   return form.name.trim() !== account.name || form.goalEnabled !== account.goalEnabled || isTargetChanged
 }
 
-// VIEW (RN components/form-field.tsx)
+// VIEW (RN components/form-field.tsx, rows from Ui.textRow / Ui.switchRow)
 
-const errorId = (id: string): string => `${id}-error`
-
-const errorView = <Message>(h: HtmlBuilder<Message>, id: string, maybeError: Option.Option<string>): ReadonlyArray<Html> =>
-  Option.match(maybeError, {
-    onNone: () => [],
-    onSome: (error) => [h.p([h.Id(errorId(id)), h.Class('account-detail-field-error'), h.Role('alert')], [error])],
-  })
-
-/** A label + right-aligned text input row with a clear button, like `FormField`. */
-export const textRow = <Message>(
-  h: HtmlBuilder<Message>,
-  config: {
-    id: string
-    label: string
-    value: string
-    placeholder: string
-    onInput: (value: string) => Message
-    onClear: Message
-    maybeError: Option.Option<string>
-    isAmount?: boolean
-    isDisabled?: boolean
-  },
-): Html => {
-  const isAmount = config.isAmount ?? false
-  const isDisabled = config.isDisabled ?? false
-  const hasError = Option.isSome(config.maybeError)
-  return h.div(
-    [h.Class('account-detail-field')],
-    [
-      h.div(
-        [h.Class('ui-glass account-detail-field-row'), h.DataAttribute('invalid', String(hasError))],
-        [
-          h.label([h.For(config.id), h.Class('account-detail-field-label')], [config.label]),
-          h.div(
-            [h.Class('account-detail-field-group')],
-            [
-              ...(isAmount ? [h.span([h.Class('account-detail-field-addon'), h.AriaHidden(true)], ['$'])] : []),
-              h.input([
-                h.Id(config.id),
-                h.Type('text'),
-                h.Class('account-detail-field-input'),
-                h.Value(config.value),
-                h.Placeholder(config.placeholder),
-                h.Disabled(isDisabled),
-                h.AriaInvalid(hasError),
-                ...(hasError ? [h.AriaDescribedBy(errorId(config.id))] : []),
-                ...(isAmount ? [h.InputMode('decimal')] : []),
-                h.Attribute('autocomplete', 'off'),
-                h.EnterKeyHint('done'),
-                h.OnInput(config.onInput),
-              ]),
-              ...(config.value !== '' && !isDisabled
-                ? [
-                    h.button(
-                      [
-                        h.Type('button'),
-                        h.Class('account-detail-field-clear'),
-                        h.AriaLabel(`Clear ${config.label}`),
-                        h.Tabindex(-1),
-                        h.OnClick(config.onClear),
-                      ],
-                      [Ui.icon(h, 'xmark', 12)],
-                    ),
-                  ]
-                : []),
-            ],
-          ),
-        ],
-      ),
-      ...errorView(h, config.id, config.maybeError),
-    ],
-  )
+/** Swap an amount field to plain text while focused and grouped text after, only when that changes it. */
+const reformatOnFocus = <Message>(
+  text: string,
+  onChange: (value: string) => Message,
+): { onFocus?: Message; onBlur?: Message } => {
+  const plain = ungroupAmountText(text)
+  const grouped = groupAmountText(text)
+  return {
+    ...(plain === text ? {} : { onFocus: onChange(plain) }),
+    ...(grouped === text ? {} : { onBlur: onChange(grouped) }),
+  }
 }
-
-/** A label + iOS switch row (`FormField.Switch`). */
-export const switchRow = <Message>(
-  h: HtmlBuilder<Message>,
-  config: { id: string; label: string; isOn: boolean; onToggle: Message; isDisabled?: boolean },
-): Html =>
-  h.div(
-    [h.Class('account-detail-field')],
-    [
-      h.div(
-        [h.Class('ui-glass account-detail-field-row')],
-        [
-          h.label([h.For(config.id), h.Class('account-detail-field-label')], [config.label]),
-          h.button(
-            [
-              h.Id(config.id),
-              h.Type('button'),
-              h.Role('switch'),
-              h.AriaChecked(config.isOn),
-              h.Class('account-detail-switch'),
-              h.Disabled(config.isDisabled ?? false),
-              h.OnClick(config.onToggle),
-            ],
-            [h.span([h.Class('account-detail-switch-thumb')], [])],
-          ),
-        ],
-      ),
-    ],
-  )
 
 /**
  * The fields themselves. `initialBalance` is shown only on `/new`. Errors are
@@ -301,9 +224,9 @@ export const fieldsView = <Message>(
   },
 ): Html =>
   h.div(
-    [h.Class('account-detail-fields')],
+    [h.Class('ui-fields')],
     [
-      textRow(h, {
+      Ui.textRow(h, {
         id: `${config.idPrefix}-name`,
         label: 'Name',
         value: config.form.name,
@@ -315,7 +238,7 @@ export const fieldsView = <Message>(
       }),
       ...(config.withInitialBalance
         ? [
-            textRow(h, {
+            Ui.textRow(h, {
               id: `${config.idPrefix}-initial-balance`,
               label: 'Initial Balance',
               value: config.form.initialBalance,
@@ -325,10 +248,11 @@ export const fieldsView = <Message>(
               maybeError: config.errors.initialBalance,
               isAmount: true,
               isDisabled: config.isDisabled,
+              ...reformatOnFocus(config.form.initialBalance, config.onInitialBalance),
             }),
           ]
         : []),
-      switchRow(h, {
+      Ui.switchRow(h, {
         id: `${config.idPrefix}-goal`,
         label: 'Savings Goal',
         isOn: config.form.goalEnabled,
@@ -337,7 +261,7 @@ export const fieldsView = <Message>(
       }),
       ...(config.form.goalEnabled
         ? [
-            textRow(h, {
+            Ui.textRow(h, {
               id: `${config.idPrefix}-target`,
               label: 'Target Amount',
               value: config.form.targetAmount,
@@ -347,6 +271,7 @@ export const fieldsView = <Message>(
               maybeError: config.errors.targetAmount,
               isAmount: true,
               isDisabled: config.isDisabled,
+              ...reformatOnFocus(config.form.targetAmount, config.onTargetAmount),
             }),
           ]
         : []),

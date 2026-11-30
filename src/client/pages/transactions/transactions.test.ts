@@ -119,8 +119,8 @@ describe('transactions update', () => {
     const start = init({ accountId: 'car' })
     expect(start.model.data._tag).toBe('Loading')
     expect(start.commands ?? []).toHaveLength(1)
-    expect(update(start.model, Message.FailedFetchTransactions({ error: 'Account not found' })).model.data._tag).toBe('Failure')
-    expect(update(loaded, Message.FailedFetchTransactions({ error: 'offline' })).model.data._tag).toBe('Stale')
+    expect(update(start.model, Message.FailedFetchTransactions({ accountId: 'car', error: 'Account not found' })).model.data._tag).toBe('Failure')
+    expect(update(loaded, Message.FailedFetchTransactions({ accountId: 'car', error: 'offline' })).model.data._tag).toBe('Stale')
   })
 
   it('asks before deleting a tapped transaction, and Cancel closes', () => {
@@ -162,5 +162,31 @@ describe('transactions update', () => {
     expect(Option.map(failed.maybePendingDelete, (pending) => [pending.isDeleting, pending.maybeError])).toEqual(
       Option.some([false, Option.some('Transaction not found')]),
     )
+  })
+
+  it('shows the server message when a delete would make the balance negative', () => {
+    const asking = update(loaded, Message.ClickedTransaction({ transactionId: 'newest' })).model
+    const deleting = update(asking, Message.ClickedConfirmDelete()).model
+    const failed = update(deleting, Message.FailedDeleteTransaction({ error: 'This would make the balance negative' })).model
+    expect(Option.flatMap(failed.maybePendingDelete, (pending) => pending.maybeError)).toEqual(
+      Option.some('This would make the balance negative'),
+    )
+    // Retrying clears the old message.
+    const retry = update(failed, Message.ClickedConfirmDelete()).model
+    expect(Option.flatMap(retry.maybePendingDelete, (pending) => pending.maybeError)).toEqual(Option.none())
+  })
+
+  it('re-fetches on a live change and ignores late responses for another account', () => {
+    expect(update(loaded, Message.ReceivedLiveChange()).commands ?? []).toHaveLength(1)
+    const other: TransactionsData = { ...data, account: account('trip', 'Trip'), transactions: [] }
+    expect(update(loaded, Message.SucceededFetchTransactions({ accountId: 'trip', data: other })).model).toBe(loaded)
+    expect(update(loaded, Message.FailedFetchTransactions({ accountId: 'trip', error: 'x' })).model).toBe(loaded)
+  })
+
+  it('closes a confirmation whose transaction was deleted elsewhere', () => {
+    const asking = update(loaded, Message.ClickedTransaction({ transactionId: 'older' })).model
+    const without: TransactionsData = { ...data, transactions: data.transactions.filter((entry) => entry.id !== 'older') }
+    const refreshed = update(asking, Message.SucceededFetchTransactions({ accountId: 'car', data: without })).model
+    expect(refreshed.maybePendingDelete).toEqual(Option.none())
   })
 })

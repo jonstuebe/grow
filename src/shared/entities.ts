@@ -35,8 +35,10 @@ export type Account = typeof Account.Type
  * - `deposit`: +amount to `accountId`
  * - `withdrawal`: −amount from `accountId`
  * - `transfer`: −amount from `accountId` (source), +amount to
- *   `relatedAccountId` (destination). `relatedAccountId` is `None` only when
- *   the destination account was deleted after the transfer.
+ *   `relatedAccountId` (destination). The server never creates a transfer
+ *   without one: deleting an account turns its transfers into plain deposits /
+ *   withdrawals. `None` only survives in old imported data, so treat it as
+ *   "the other account is gone".
  *
  * `GET /api/accounts/:id/transactions` returns transfers in *both* directions,
  * so compare `accountId` with the page's account to know the direction.

@@ -16,7 +16,7 @@ const account: Account = {
 }
 
 const loaded = (acc: Account = account): Model =>
-  update(init({ accountId: acc.id }).model, Message.SucceededFetchAccount({ data: { account: acc, activeAccountCount: 2 } })).model
+  update(init({ accountId: acc.id }).model, Message.SucceededFetchAccount({ accountId: acc.id, data: { account: acc, activeAccountCount: 2 } })).model
 
 const commandNames = (result: { commands?: ReadonlyArray<{ name: string }> }) => (result.commands ?? []).map((c) => c.name)
 
@@ -27,12 +27,12 @@ describe('account detail update', () => {
     expect(commandNames(start)).toEqual(['FetchAccount'])
     const model = loaded()
     expect(model.form.name).toBe('Vacation')
-    expect(model.form.targetAmount).toBe('1000')
+    expect(model.form.targetAmount).toBe('1,000')
     expect(isDirty(model)).toBe(false)
   })
 
   it('remembers a 404 so the page can show not-found', () => {
-    const result = update(init({ accountId: 'x' }).model, Message.FailedFetchAccount({ error: { isNotFound: true, message: 'Account not found' } }))
+    const result = update(init({ accountId: 'x' }).model, Message.FailedFetchAccount({ accountId: 'x', error: { isNotFound: true, message: 'Account not found' } }))
     expect(result.model.data).toEqual(DetailAsyncData.Failure({ error: { isNotFound: true, message: 'Account not found' } }))
   })
 
@@ -124,6 +124,44 @@ describe('account detail update', () => {
       const failed = update(running, Message.FailedMutation({ error: 'Could not reach the server' })).model
       expect(failed.isMutating).toBe(false)
       expect(failed.maybeActionError).toEqual(Option.some('Could not reach the server'))
+    })
+  })
+
+  describe('live updates and late responses', () => {
+    it('re-fetches on a live change', () => {
+      expect(commandNames(update(loaded(), Message.ReceivedLiveChange()))).toEqual(['FetchAccount'])
+    })
+
+    it('refreshes balance but keeps unsaved edits', () => {
+      const dirty = update(loaded(), Message.ChangedName({ value: 'Trip' })).model
+      const refreshed = update(
+        dirty,
+        Message.SucceededFetchAccount({ accountId: 'a1', data: { account: { ...account, balanceCents: 9900 }, activeAccountCount: 2 } }),
+      ).model
+      expect(refreshed.form.name).toBe('Trip')
+      expect(refreshed.data._tag === 'Success' && refreshed.data.data.account.balanceCents).toBe(9900)
+    })
+
+    it('updates the form from the server when there are no edits', () => {
+      const refreshed = update(
+        loaded(),
+        Message.SucceededFetchAccount({ accountId: 'a1', data: { account: { ...account, name: 'Renamed' }, activeAccountCount: 2 } }),
+      ).model
+      expect(refreshed.form.name).toBe('Renamed')
+    })
+
+    it('ignores a late response for another account', () => {
+      const other = { ...account, id: 'b2', name: 'Other' }
+      const result = update(loaded(), Message.SucceededFetchAccount({ accountId: 'b2', data: { account: other, activeAccountCount: 2 } }))
+      expect(result.model.form.name).toBe('Vacation')
+      expect(result.model.data._tag === 'Success' && result.model.data.data.account.id).toBe('a1')
+      const failed = update(loaded(), Message.FailedFetchAccount({ accountId: 'b2', error: { isNotFound: true, message: 'x' } }))
+      expect(failed.model.data._tag).toBe('Success')
+    })
+
+    it('shows not-found when the account was deleted elsewhere', () => {
+      const result = update(loaded(), Message.FailedFetchAccount({ accountId: 'a1', error: { isNotFound: true, message: 'Account not found' } }))
+      expect(result.model.data._tag).toBe('Failure')
     })
   })
 })

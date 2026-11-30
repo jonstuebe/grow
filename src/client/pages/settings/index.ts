@@ -215,7 +215,7 @@ const group = (h: HtmlBuilder<Message>, label: string, rows: ReadonlyArray<Html>
   h.section(
     [h.Class('settings-group'), h.AriaLabel(label)],
     [
-      h.div([h.Class('settings-group-label')], [Ui.sectionLabel(h, label)]),
+      Ui.sectionHeader(h, label),
       h.div([h.Class('ui-glass settings-list')], rows),
       ...(footer === undefined ? [] : [h.p([h.Class('ui-text-footnote ui-text-secondary settings-footer')], [footer])]),
     ],

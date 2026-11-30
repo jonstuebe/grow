@@ -1,9 +1,9 @@
 import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 
-import { ValidationMessage } from '../../../shared/api'
-import type { Account } from '../../../shared/entities'
-import * as Form from './form'
+import { ValidationMessage } from '../shared/api'
+import type { Account } from '../shared/entities'
+import * as Form from './account-form'
 
 /** Port of grow-sqlite hooks/useAccountDetailReducer.test.ts, plus the web form rules. */
 
@@ -115,8 +115,8 @@ describe('accountDetailReducer (RN port)', () => {
 })
 
 describe('fromAccount', () => {
-  it('fills the form from a saved account, amounts as editable strings', () => {
-    expect(Form.fromAccount(account)).toEqual({ name: 'Vacation', goalEnabled: true, targetAmount: '1000', initialBalance: '25.50' })
+  it('fills the form from a saved account, amounts grouped for display', () => {
+    expect(Form.fromAccount(account)).toEqual({ name: 'Vacation', goalEnabled: true, targetAmount: '1,000', initialBalance: '25.50' })
   })
   it('leaves the target empty when there is none', () => {
     expect(Form.fromAccount({ ...account, goalEnabled: false, targetCents: 0 }).targetAmount).toBe('')
@@ -192,5 +192,46 @@ describe('server errors', () => {
     const error = Form.serverErrorFrom({ message: 'Please enter a name', maybeField: Option.some('name') })
     const errors = Form.withServerError(Form.validate(state({ name: 'ok', goalEnabled: false }), { withInitialBalance: true }), Option.some(error))
     expect(errors.name).toEqual(Option.some('Please enter a name'))
+  })
+})
+
+describe('amount text', () => {
+  it('accepts pasted and typed forms the strict parser rejects', () => {
+    expect(Form.parseFormAmount('.50')).toEqual(Option.some(50))
+    expect(Form.parseFormAmount('1,000')).toEqual(Option.some(100000))
+    expect(Form.parseFormAmount('$5')).toEqual(Option.some(500))
+    expect(Form.parseFormAmount(' $1,234.5 ')).toEqual(Option.some(123450))
+    expect(Form.parseFormAmount('12.345')).toEqual(Option.none())
+    expect(Form.parseFormAmount('abc')).toEqual(Option.none())
+    expect(Form.parseFormAmount('-5')).toEqual(Option.none())
+  })
+
+  it('groups for display, cents only when non-zero', () => {
+    expect(Form.groupAmountText('12000')).toBe('12,000')
+    expect(Form.groupAmountText('1234567.5')).toBe('1,234,567.50')
+    expect(Form.groupAmountText('12.00')).toBe('12')
+    expect(Form.groupAmountText('oops')).toBe('oops')
+    expect(Form.groupAmountText('')).toBe('')
+  })
+
+  it('ungroups for editing', () => {
+    expect(Form.ungroupAmountText('12,000')).toBe('12000')
+    expect(Form.ungroupAmountText('1,234.50')).toBe('1234.50')
+    expect(Form.ungroupAmountText('oops')).toBe('oops')
+  })
+
+  it('validates and saves grouped or pasted amounts', () => {
+    const form = state({ name: 'Trip', goalEnabled: true, targetAmount: '12,000', initialBalance: '$.50' })
+    expect(Form.hasErrors(Form.validate(form, { withInitialBalance: true }))).toBe(false)
+    expect(Form.toCreateRequest(form)).toEqual(
+      Option.some({ name: 'Trip', goalEnabled: true, targetCents: 1_200_000, initialBalanceCents: 50 }),
+    )
+  })
+
+  it('does not count regrouping as an edit', () => {
+    const saved = { ...account, targetCents: 1_200_000 }
+    const form = Form.fromAccount(saved)
+    expect(form.targetAmount).toBe('12,000')
+    expect(Form.isEditFormDirty({ ...form, targetAmount: '12000' }, saved)).toBe(false)
   })
 })

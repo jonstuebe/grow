@@ -32,6 +32,16 @@ export const parseAmountToCents = (input: string): Option.Option<Cents> => {
 }
 
 /**
+ * Tolerant parse for amounts typed or pasted into a text field: also accepts a
+ * leading `$`, thousands separators and spaces, and a bare leading `.`
+ * (`"$1,000"`, `".50"`, `" 12 "`). Same limits as {@link parseAmountToCents}.
+ */
+export const parseTypedAmountToCents = (input: string): Option.Option<Cents> => {
+  const normalized = input.trim().replace(/^\$/, '').replaceAll(',', '').replaceAll(' ', '')
+  return parseAmountToCents(normalized.startsWith('.') ? `0${normalized}` : normalized)
+}
+
+/**
  * Like {@link parseAmountToCents} but treats empty / partial input as 0. Use it
  * for live keypad displays where `""` should show `$0`.
  */
@@ -55,3 +65,18 @@ export const centsToAmountString = (cents: Cents): string => {
 
 /** True when `value` is a valid integer cents amount (may be 0 or negative). */
 export const isCents = (value: number): boolean => Number.isSafeInteger(value)
+
+const groupedDollars = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+
+/**
+ * An editable amount for display, grouped, with cents only when non-zero (the
+ * app-wide rule, same as `formatCurrency` minus the `$`): `1200000` →
+ * `"12,000"`, `1250` → `"12.50"`.
+ */
+export const centsToGroupedAmountString = (cents: Cents): string => {
+  const sign = cents < 0 ? '-' : ''
+  const absolute = Math.abs(cents)
+  const whole = groupedDollars.format(Math.trunc(absolute / 100))
+  const fraction = absolute % 100
+  return fraction === 0 ? `${sign}${whole}` : `${sign}${whole}.${String(fraction).padStart(2, '0')}`
+}

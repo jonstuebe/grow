@@ -9,11 +9,11 @@ import { modifyFields } from 'foldkit/struct'
 import { UpdateAccountRequest } from '../../../shared/api'
 import { Account } from '../../../shared/entities'
 import { formatCurrency, getProgress } from '../../../shared/format'
+import * as Form from '../../account-form'
 import * as Api from '../../api'
+import * as Live from '../../live'
 import { depositRouter, homeRouter, transactionsRouter, transferRouter, withdrawRouter } from '../../route'
 import * as Ui from '../../ui'
-import * as Dialog from './dialog'
-import * as Form from './form'
 
 import './account-detail.css'
 
@@ -29,6 +29,10 @@ import './account-detail.css'
  *
  * A missing account shows a not-found state; an archived one is read-only
  * with a Restore action (the server rejects money moves on it).
+ *
+ * Live updates re-fetch the account when another tab or device writes. While
+ * the form has unsaved edits only the read-only parts (balance, progress,
+ * archived state) refresh; the person's edits are kept.
  */
 
 // MODEL
@@ -78,8 +82,9 @@ export type Model = typeof Model.Type
 // MESSAGE
 
 export const Message = defineMessageUnion({
-  SucceededFetchAccount: { data: DetailData },
-  FailedFetchAccount: { error: FetchError },
+  SucceededFetchAccount: { accountId: Schema.String, data: DetailData },
+  FailedFetchAccount: { accountId: Schema.String, error: FetchError },
+  ReceivedLiveChange: {},
   ClickedRetry: {},
   ChangedName: { value: Schema.String },
   ChangedTargetAmount: { value: Schema.String },
@@ -114,11 +119,14 @@ export const FetchAccount = Command.define('FetchAccount', {
   execute: ({ accountId }) =>
     Effect.all([Api.getAccount(accountId), Api.getSummary], { concurrency: 'unbounded' }).pipe(
       Effect.map(([account, summary]) =>
-        Message.SucceededFetchAccount({ data: { account, activeAccountCount: summary.activeAccountCount } }),
+        Message.SucceededFetchAccount({ accountId, data: { account, activeAccountCount: summary.activeAccountCount } }),
       ),
       Effect.catch((error) =>
         Effect.succeed(
-          Message.FailedFetchAccount({ error: { isNotFound: error.code === 'NotFound', message: error.message } }),
+          Message.FailedFetchAccount({
+            accountId,
+            error: { isNotFound: error.code === 'NotFound', message: error.message },
+          }),
         ),
       ),
       Effect.provide(Api.layer),
@@ -183,7 +191,7 @@ export const NavigateTo = Command.define('NavigateTo', {
 
 export const FocusDialog = Command.define('FocusDialog', {
   messages: [Message.CompletedFocus],
-  execute: Dialog.focusCancel.pipe(Effect.as(Message.CompletedFocus())),
+  execute: Ui.focusDialog.pipe(Effect.as(Message.CompletedFocus())),
 })
 
 // INIT
@@ -268,22 +276,38 @@ const withAccount = (model: Model, account: Account): Model =>
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    SucceededFetchAccount: ({ data }) => ({
-      model: modifyFields(model, {
-        data: () => DetailAsyncData.Success({ data }),
-        form: () => Form.fromAccount(data.account),
-        hasAttemptedSave: () => false,
-      }),
-    }),
-    FailedFetchAccount: ({ error }) => ({
-      model: modifyFields(model, {
-        data: (current) =>
-          Option.match(AsyncData.getData(current), {
-            onNone: () => DetailAsyncData.Failure({ error }),
-            onSome: (data) => DetailAsyncData.Stale({ data, error }),
-          }),
-      }),
-    }),
+    // A late response for another account (the person navigated on) is dropped.
+    SucceededFetchAccount: ({ accountId, data }) =>
+      accountId !== model.accountId
+        ? { model }
+        : (isDirty(model) || model.isSaving) && !isArchived(data.account)
+          ? { model: modifyFields(model, { data: () => DetailAsyncData.Success({ data }) }) }
+          : {
+              model: modifyFields(model, {
+                data: () => DetailAsyncData.Success({ data }),
+                form: () => Form.fromAccount(data.account),
+                hasAttemptedSave: () => false,
+              }),
+            },
+    FailedFetchAccount: ({ accountId, error }) =>
+      accountId !== model.accountId
+        ? { model }
+        : {
+            model: modifyFields(model, {
+              data: (current) =>
+                // Deleted elsewhere: show not-found rather than the stale account.
+                error.isNotFound
+                  ? DetailAsyncData.Failure({ error })
+                  : Option.match(AsyncData.getData(current), {
+                      onNone: () => DetailAsyncData.Failure({ error }),
+                      onSome: (data) => DetailAsyncData.Stale({ data, error }),
+                    }),
+              maybeDialog: (current) => (error.isNotFound ? Option.none() : current),
+            }),
+          },
+    // Another tab or device wrote: re-fetch quietly (skipped mid-mutation, which navigates away).
+    ReceivedLiveChange: () =>
+      model.isMutating ? { model } : { model, commands: [FetchAccount({ accountId: model.accountId })] },
     ClickedRetry: () => ({
       model: modifyFields(model, { data: () => DetailAsyncData.Loading() }),
       commands: [FetchAccount({ accountId: model.accountId })],
@@ -373,7 +397,14 @@ export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscri
       { isDirty: Schema.Boolean },
       {
         modelToDependencies: (model) => ({ isDirty: isDirty(model) }),
-        dependenciesToStream: ({ isDirty: dirty }) => (dirty ? Dialog.beforeUnloadStream<Message>() : Stream.empty),
+        dependenciesToStream: ({ isDirty: dirty }) => (dirty ? Ui.beforeUnloadStream<Message>() : Stream.empty),
+      },
+    ),
+    accountDetailLive: entry(
+      {},
+      {
+        modelToDependencies: () => ({}),
+        dependenciesToStream: () => Live.changes.pipe(Stream.map(() => Message.ReceivedLiveChange())),
       },
     ),
     accountDetailEscape: entry(
@@ -381,7 +412,7 @@ export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscri
       {
         modelToDependencies: (model) => ({ hasDialog: Option.isSome(model.maybeDialog) }),
         dependenciesToStream: ({ hasDialog }) =>
-          hasDialog ? Dialog.escapeKeyStream(Message.DismissedDialog()) : Stream.empty,
+          hasDialog ? Ui.escapeKeyStream(Message.DismissedDialog()) : Stream.empty,
       },
     ),
   }),
@@ -523,7 +554,7 @@ const formView = (model: Model, account: Account, h: H): Html => {
   return h.form(
     [h.Class('account-detail-form'), h.OnSubmit(Message.SubmittedForm()), h.Attribute('novalidate', '')],
     [
-      Ui.sectionLabel(h, 'Details'),
+      Ui.sectionHeader(h, 'Details'),
       Form.fieldsView(h, {
         idPrefix: 'account-detail',
         form: model.form,
@@ -535,10 +566,10 @@ const formView = (model: Model, account: Account, h: H): Html => {
         onTargetAmount: (value) => Message.ChangedTargetAmount({ value }),
         onToggleGoal: Message.ToggledGoal(),
       }),
-      ...Dialog.maybeView(generalError, (error) =>
-        h.p([h.Class('account-detail-field-error'), h.Role('alert')], [error.message]),
+      ...Ui.maybeView(generalError, (error) =>
+        Ui.fieldError(h, { message: error.message }),
       ),
-      h.button([h.Type('submit'), h.Class('account-detail-submit'), h.Tabindex(-1), h.AriaHidden(true)], ['Save']),
+      Ui.hiddenSubmit(h),
     ],
   )
 }
@@ -546,13 +577,13 @@ const formView = (model: Model, account: Account, h: H): Html => {
 const dialogView = (dialog: Dialog_, account: Account, h: H): Html =>
   Dialog_.match(dialog, {
     DiscardChanges: () =>
-      Dialog.discardChangesAlert(h, {
+      Ui.discardChangesAlert(h, {
         id: 'account-detail-discard',
         onKeepEditing: Message.ClickedKeepEditing(),
         onDiscard: Message.ClickedDiscard(),
       }),
     ConfirmArchive: () =>
-      Dialog.alertDialog(h, {
+      Ui.alertDialog(h, {
         id: 'account-detail-archive',
         title: 'Archive Account',
         message: `Are you sure you want to archive "${account.name}"? This will hide it from your accounts list.`,
@@ -563,7 +594,7 @@ const dialogView = (dialog: Dialog_, account: Account, h: H): Html =>
         onDismiss: Message.DismissedDialog(),
       }),
     ConfirmRestore: () =>
-      Dialog.alertDialog(h, {
+      Ui.alertDialog(h, {
         id: 'account-detail-restore',
         title: 'Restore Account',
         message: `Are you sure you want to restore "${account.name}"? This will move it back to your accounts list.`,
@@ -574,7 +605,7 @@ const dialogView = (dialog: Dialog_, account: Account, h: H): Html =>
         onDismiss: Message.DismissedDialog(),
       }),
     ConfirmDelete: () =>
-      Dialog.actionSheet(h, {
+      Ui.actionSheet(h, {
         id: 'account-detail-delete',
         title: `Delete "${account.name}"?`,
         message: 'This account and its transactions will be permanently deleted. This can’t be undone.',
@@ -615,10 +646,9 @@ const toolbarView = (account: Account, model: Model, h: H): Html =>
 const loadedView = (model: Model, data: DetailData, h: H): Html => {
   const { account } = data
   const dirty = isDirty(model)
-  return h.div(
-    [h.Class('account-detail')],
-    [
-      Ui.page(h, {
+  return Ui.withDialog(h, {
+    className: 'account-detail',
+    page: Ui.page(h, {
         header: Ui.navBar(h, {
           title: account.name,
           leading: [backButton(h)],
@@ -639,15 +669,14 @@ const loadedView = (model: Model, data: DetailData, h: H): Html => {
           ...(isArchived(account) ? [archivedBannerView(h)] : []),
           quickActionsView(data, dirty, h),
           formView(model, account, h),
-          ...Dialog.maybeView(model.maybeActionError, (error) =>
-            h.p([h.Class('account-detail-field-error account-detail-action-error'), h.Role('alert')], [error]),
+          ...Ui.maybeView(model.maybeActionError, (error) =>
+            h.div([h.Class('account-detail-action-error')], [Ui.fieldError(h, { message: error })]),
           ),
         ],
         toolbar: toolbarView(account, model, h),
       }),
-      ...Dialog.maybeView(model.maybeDialog, (dialog) => dialogView(dialog, account, h)),
-    ],
-  )
+    maybeDialog: Option.map(model.maybeDialog, (dialog) => dialogView(dialog, account, h)),
+  })
 }
 
 const notFoundView = (h: H): Html =>

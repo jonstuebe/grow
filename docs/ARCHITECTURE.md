@@ -203,6 +203,21 @@ Use `ApiPath.*` and the `Api.*` client functions; never hand-write URLs.
   })
   // update: ReceivedLiveChange → { model, commands: [FetchHome()] }
   ```
+
+  Home, account detail, archived and transactions subscribe. Account detail
+  re-fetches only while its form is clean, so a remote change never clobbers
+  unsaved edits; the entry forms (new, deposit, withdraw, transfer, import)
+  don't subscribe. After `HINT_AFTER_FAILURES` failed connects in a row (an
+  expired Access session looks the same as an outage, since sockets get no
+  HTTP status) `live.ts` shows a small "Reconnecting… / Reload" pill outside
+  the view; it goes away on the next successful connect.
+- **Stale responses:** the root routes page Messages by page tag only, so a
+  late response for the previous account can arrive on the next account's
+  page. Pages keyed by an account id drop `SucceededFetch*` whose account id
+  differs from `model.accountId`.
+- **Cents rule:** amounts show cents only when they are non-zero (`$12,000`,
+  `$12.50`), everywhere: `formatCurrency` for display,
+  `centsToGroupedAmountString` for editable amount fields when not focused.
 - **Routing:** build hrefs with the router functions in `src/client/route.ts`
   (`depositRouter({ accountId })`, `homeRouter()`, …). Navigate with plain
   links (`Ui.pillLink`, `Ui.iconLink`, `h.a([h.Href(...)])`), or after a
@@ -245,11 +260,27 @@ the toolbar.
 
 ## Screenshots and visual checks
 
-Save screenshots under `.screenshots/<topic>/` (gitignored). In the Orca
-browser, set the viewport with `orca viewport --width 390 --height 844 --scale 3 --mobile`
-and the color scheme with `orca exec --command "set media dark"`. **Reload
-after switching media**: a live switch can leave stale paint where
-`backdrop-filter` layers show blank icons.
+Save screenshots under `.screenshots/<topic>/` (gitignored). Name final
+shots `<route>-<light|dark>-<mobile|desktop>.png`.
+
+In the Orca browser, **every page load (`orca goto`, a reload, a full
+navigation) resets both the viewport and the media emulation**, so
+`set media dark` sent *before* a load is silently undone — that is why it
+"didn't take" for earlier workers. Always do it in this order, then verify:
+
+```sh
+orca goto --page $P --url "http://localhost:$PORT/archived"
+orca viewport --page $P --width 390 --height 844 --scale 3 --mobile   # or --width 1280 --height 800
+orca exec --page $P --command "set media dark"                          # or light
+orca eval --page $P --expression "matchMedia('(prefers-color-scheme: dark)').matches"  # must be true
+orca screenshot --page $P
+```
+
+In-app navigation (clicking a link, `pushUrl`) is not a page load and keeps
+both settings. No reload is needed after switching; the CSS follows
+`prefers-color-scheme` live. A background Orca tab throttles
+`requestAnimationFrame`, so give a freshly loaded page about a second before
+the screenshot (or bring the tab to the front) or the Foldkit render may lag.
 
 ## Troubleshooting
 

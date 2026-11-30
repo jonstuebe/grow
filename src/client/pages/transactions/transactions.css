@@ -12,14 +12,12 @@
   gap: var(--space-sm);
 }
 
-.transactions-group-label { padding-left: var(--space-lg); }
-
 .transactions-list {
   list-style: none;
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: var(--radius-xxxl);
+  border-radius: var(--radius-xxl);
 }
 
 .transactions-item { position: relative; z-index: 2; }
@@ -83,78 +81,3 @@
 .transactions-amount--out { color: var(--color-red); }
 
 .transactions-empty-icon { color: var(--label-tertiary); }
-
-/* DELETE CONFIRMATION (iOS alert) */
-
-.transactions-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--gutter);
-  background: rgba(0, 0, 0, 0.2);
-  animation: transactions-fade var(--duration-fast) ease-out;
-}
-
-.transactions-scrim-dismiss { position: absolute; inset: 0; }
-
-.transactions-alert {
-  position: relative;
-  width: 100%;
-  max-width: 290px;
-  border-radius: var(--radius-xxxl);
-  overflow: hidden;
-  text-align: center;
-  animation: transactions-pop 220ms var(--ease-spring);
-}
-
-.transactions-alert-body {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-xl) var(--space-lg) var(--space-lg);
-}
-
-.transactions-alert-title { margin: 0; }
-.transactions-alert-message { margin: 0; color: var(--label-primary); }
-.transactions-alert-error { margin: var(--space-sm) 0 0; }
-
-.transactions-alert-actions {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-top: 0.5px solid var(--separator-non-opaque);
-}
-
-.transactions-alert-button {
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  font-size: 17px;
-  color: var(--color-blue);
-  cursor: pointer;
-}
-
-.transactions-alert-button + .transactions-alert-button { border-left: 0.5px solid var(--separator-non-opaque); }
-.transactions-alert-button:active:not([disabled]) { background: var(--glass-fill-pressed); }
-.transactions-alert-button:focus-visible { outline: 2px solid var(--color-blue); outline-offset: -2px; }
-.transactions-alert-button[disabled] { opacity: 0.5; cursor: default; }
-.transactions-alert-button--destructive { color: var(--color-red); font-weight: 600; }
-
-@keyframes transactions-fade {
-  from { opacity: 0; }
-}
-
-@keyframes transactions-pop {
-  from { opacity: 0; transform: scale(1.12); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .transactions-scrim,
-  .transactions-alert { animation: none; }
-}

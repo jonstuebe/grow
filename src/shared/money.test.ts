@@ -2,7 +2,13 @@ import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 
 import { formatCurrency, formatProgress, getProgress } from './format'
-import { amountToCentsOrZero, centsToAmountString, parseAmountToCents } from './money'
+import {
+  amountToCentsOrZero,
+  centsToAmountString,
+  centsToGroupedAmountString,
+  parseAmountToCents,
+  parseTypedAmountToCents,
+} from './money'
 
 describe('parseAmountToCents', () => {
   it('parses dollars to integer cents without float math', () => {
@@ -42,5 +48,29 @@ describe('format', () => {
     expect(getProgress(2500, 0)).toBe(0)
     expect(getProgress(-5, 100)).toBe(0)
     expect(formatProgress(15000, 10000)).toBe('150%')
+  })
+})
+
+describe('parseTypedAmountToCents', () => {
+  it('accepts $, separators, spaces and a bare leading dot', () => {
+    expect(parseTypedAmountToCents('.50')).toEqual(Option.some(50))
+    expect(parseTypedAmountToCents('1,000')).toEqual(Option.some(100000))
+    expect(parseTypedAmountToCents('$5')).toEqual(Option.some(500))
+    expect(parseTypedAmountToCents(' $1,234.5 ')).toEqual(Option.some(123450))
+  })
+  it('still rejects what the strict parser rejects', () => {
+    expect(parseTypedAmountToCents('12.345')).toEqual(Option.none())
+    expect(parseTypedAmountToCents('-5')).toEqual(Option.none())
+    expect(parseTypedAmountToCents('abc')).toEqual(Option.none())
+    expect(parseTypedAmountToCents('')).toEqual(Option.none())
+  })
+})
+
+describe('centsToGroupedAmountString', () => {
+  it('groups thousands and shows cents only when non-zero', () => {
+    expect(centsToGroupedAmountString(1_200_000)).toBe('12,000')
+    expect(centsToGroupedAmountString(123_456_750)).toBe('1,234,567.50')
+    expect(centsToGroupedAmountString(5)).toBe('0.05')
+    expect(centsToGroupedAmountString(0)).toBe('0')
   })
 })

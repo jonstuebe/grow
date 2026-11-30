@@ -70,6 +70,19 @@ button {
 .ui-text-danger { color: var(--color-red); }
 .ui-tabular { font-variant-numeric: tabular-nums; }
 
+/* Hidden from sight but still in the accessibility tree / focus order. */
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+}
+
 /* LAYOUT */
 
 .ui-app {
@@ -109,8 +122,14 @@ button {
   display: flex;
   flex-direction: column;
   gap: var(--space-xxs);
-  padding: var(--space-xs) var(--space-xs) var(--space-lg);
+  padding-bottom: var(--space-lg);
 }
+
+/* Bar buttons sit flush with the 16px gutter on every page (navBar and large title alike). */
+.ui-header > .ui-header-bar { margin-bottom: var(--space-xs); }
+
+/* Compact nav bar (navBar): same gap below it as the large-title header. */
+.ui-nav-bar { margin-bottom: var(--space-lg); }
 
 .ui-header-bar {
   display: flex;
@@ -139,8 +158,11 @@ button {
 
 .ui-header-bar-slot--end { justify-content: flex-end; }
 
-.ui-header-title { margin: 0; }
-.ui-header-subtitle { margin: 0; }
+.ui-header-title { margin: 0; padding: 0 var(--space-xs); overflow-wrap: anywhere; }
+.ui-header-subtitle { margin: 0; padding: 0 var(--space-xs); }
+
+/* Section caption above a list or group, inset to line up with row text. */
+.ui-section-header { padding: 0 var(--space-lg); }
 
 /* GLASS MATERIAL */
 
@@ -318,12 +340,9 @@ button {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--progress-fill);
-  border-right: 1px solid var(--progress-fill-edge);
   z-index: 0;
   transition: width 400ms var(--ease-spring);
 }
-
-.ui-account-row-fill[data-complete='true'] { border-right: 0; }
 
 .ui-account-row-content {
   position: relative;
@@ -408,32 +427,6 @@ button {
   to { opacity: 0.15; }
 }
 
-/* FORM FIELDS (glass grouped inputs) */
-
-.ui-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.ui-input {
-  width: 100%;
-  min-height: 48px;
-  padding: var(--space-lg) var(--space-lg);
-  border-radius: var(--radius-xl);
-  border: 0.5px solid var(--glass-border);
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  color: var(--label-primary);
-  font: inherit;
-  letter-spacing: inherit;
-  outline: none;
-}
-
-.ui-input:focus { border-color: var(--color-blue); }
-.ui-input::placeholder { color: var(--label-tertiary); }
-
 /* AMOUNT DISPLAY (deposit / withdraw / transfer) */
 
 .ui-amount {
@@ -487,4 +480,45 @@ button {
   .ui-pressable,
   .ui-account-row-fill { transition: none; }
   .ui-spinner > span { animation-duration: 2.4s; }
+}
+
+/* LIVE CONNECTION HINT (created by src/client/live.ts, outside the view) */
+
+.live-hint {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--safe-top) + var(--space-md));
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);
+  border-radius: 999px;
+  border: 0.5px solid var(--glass-border);
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: 0 4px 16px var(--glass-shadow);
+  color: var(--label-secondary);
+  font-size: 13px;
+  letter-spacing: -0.08px;
+}
+
+.live-hint__action {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: var(--space-xs) var(--space-lg);
+  background: var(--color-blue);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.live-hint__action:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
 }

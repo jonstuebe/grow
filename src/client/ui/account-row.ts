@@ -16,18 +16,23 @@ export const accountRow = <Message>(h: HtmlBuilder<Message>, config: { account: 
     ? `${formatCurrency(account.balanceCents)} of ${formatCurrency(account.targetCents)}`
     : formatCurrency(account.balanceCents)
 
+  // No fill element at 0% (goal-less or empty): its edge line would show as a sliver.
   return h.a(
     [h.Href(config.href), h.Class('ui-glass ui-pressable ui-account-row')],
     [
-      h.div(
-        [
-          h.Class('ui-account-row-fill'),
-          h.DataAttribute('complete', String(fillPercent >= 100)),
-          h.Style({ width: `${fillPercent}%` }),
-          h.AriaHidden(true),
-        ],
-        [],
-      ),
+      ...(fillPercent > 0
+        ? [
+            h.div(
+              [
+                h.Class('ui-account-row-fill'),
+                h.DataAttribute('complete', String(fillPercent >= 100)),
+                h.Style({ width: `${fillPercent}%` }),
+                h.AriaHidden(true),
+              ],
+              [],
+            ),
+          ]
+        : []),
       h.div(
         [h.Class('ui-account-row-content')],
         [
