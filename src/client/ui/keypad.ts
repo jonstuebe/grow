@@ -44,6 +44,24 @@ export const applyKeypadKey = (amount: string, key: KeypadKey): string => {
  * Maps a `KeyboardEvent.key` to a keypad key so pages can support typing
  * (e.g. from an `OnKeyDown` handler or a keyboard Subscription).
  */
+/**
+ * Cleans what was typed or pasted into an amount text box, using the keypad's
+ * rules (one decimal point, at most 2 decimals, no leading zeros, the cents
+ * cap). Drops `$`, spaces and anything else that isn't a digit. A comma is a
+ * decimal point only when it is the last separator and has at most two digits
+ * after it (`12,5`); otherwise commas are thousands separators (`1,000.50`).
+ */
+export const sanitizeAmountInput = (raw: string): string => {
+  const lastComma = raw.lastIndexOf(',')
+  const isDecimalComma =
+    lastComma !== -1 && !raw.includes('.') && /^\d{0,2}$/.test(raw.slice(lastComma + 1)) && raw.indexOf(',') === lastComma
+  const normalized = isDecimalComma ? raw.replace(',', '.') : raw.replace(/,/g, '')
+  return Array.from(normalized).reduce(
+    (amount, char) => (char !== 'Backspace' && Schema.is(KeypadKey)(char) ? applyKeypadKey(amount, char) : amount),
+    '',
+  )
+}
+
 export const keypadKeyFromKeyboard = (key: string): Option.Option<KeypadKey> => {
   if (key === 'Backspace' || key === 'Delete') {
     return Option.some('Backspace')

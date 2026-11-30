@@ -143,3 +143,55 @@
 @media (prefers-reduced-motion: reduce) {
   .transfer-menu { animation: none; }
 }
+
+/* Amount text box (phones show their number pad via inputmode="decimal"). */
+.transfer-body {
+  justify-content: flex-start;
+}
+
+.transfer-amount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+}
+
+.transfer-amount-label { padding: 0 var(--space-lg); }
+
+.transfer-amount-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 72px;
+  padding: 0 var(--space-lg);
+  border: 1px solid transparent;
+  cursor: text;
+}
+
+.transfer-amount-box:has(input:focus) { border-color: var(--color-blue); }
+.transfer-amount-box[data-invalid='true'] { border-color: color-mix(in srgb, var(--color-red) 70%, transparent); }
+
+.transfer-amount-currency,
+.transfer-amount-input {
+  font-size: 34px;
+  line-height: 41px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+
+.transfer-amount-currency { color: var(--label-secondary); }
+
+.transfer-amount-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-md) 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label-primary);
+  font-family: inherit;
+}
+
+.transfer-amount-input::placeholder { color: var(--label-tertiary); }
+
+.transfer-amount-error { padding: 0 var(--space-lg); text-align: left; }

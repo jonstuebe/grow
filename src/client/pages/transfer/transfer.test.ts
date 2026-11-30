@@ -2,7 +2,6 @@ import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 
 import type { Account } from '../../../shared/entities'
-import type { KeypadKey } from '../../ui'
 import {
   AccountsAsyncData,
   type Model,
@@ -33,8 +32,7 @@ const loaded = (overrides: Partial<Model> = {}): Model => ({
   ...overrides,
 })
 
-const press = (model: Model, ...keys: ReadonlyArray<KeypadKey>): Model =>
-  keys.reduce((current, key) => update(current, Message.PressedKey({ key })).model, model)
+const type = (model: Model, value: string): Model => update(model, Message.ChangedAmount({ value })).model
 
 const select = (model: Model, side: 'From' | 'To', accountId: string): Model =>
   update(model, Message.SelectedAccount({ side, accountId })).model
@@ -79,18 +77,27 @@ describe('transfer update (useTransferReducer)', () => {
     expect(update(neither, Message.ClickedSwap()).model).toBe(neither)
   })
 
-  it('handles keypad input like the RN reducer', () => {
-    expect(press(loaded(), '5').amount).toBe('5')
-    expect(press(loaded({ amount: '12' }), '3').amount).toBe('123')
-    expect(press(loaded({ amount: '0' }), '5').amount).toBe('5')
-    expect(press(loaded(), '.').amount).toBe('0.')
-    expect(press(loaded({ amount: '12' }), '.').amount).toBe('12.')
-    expect(press(loaded({ amount: '12.34' }), '.').amount).toBe('12.34')
-    expect(press(loaded({ amount: '12.3' }), '4').amount).toBe('12.34')
-    expect(press(loaded({ amount: '12.34' }), '5').amount).toBe('12.34')
-    expect(press(loaded({ amount: '123' }), 'Backspace').amount).toBe('12')
-    expect(press(loaded(), 'Backspace').amount).toBe('')
-    expect(press(loaded({ amount: '12.' }), 'Backspace').amount).toBe('12')
+  it('cleans typed amounts with the RN reducer rules', () => {
+    expect(type(loaded(), '5').amount).toBe('5')
+    expect(type(loaded(), '123').amount).toBe('123')
+    expect(type(loaded(), '05').amount).toBe('5')
+    expect(type(loaded(), '.').amount).toBe('0.')
+    expect(type(loaded(), '12.').amount).toBe('12.')
+    expect(type(loaded(), '12.34.').amount).toBe('12.34')
+    expect(type(loaded(), '12.345').amount).toBe('12.34')
+    expect(type(loaded(), '').amount).toBe('')
+    expect(type(loaded(), '$1,000.50').amount).toBe('1000.50')
+    expect(type(loaded(), '12,5').amount).toBe('12.5')
+    expect(type(loaded(), 'abc').amount).toBe('')
+  })
+
+  it('clears a server error when the amount changes', () => {
+    const model = loaded({ amount: '5', maybeSubmitError: Option.some('Insufficient funds') })
+    expect(type(model, '6').maybeSubmitError).toEqual(Option.none())
+  })
+
+  it('ignores typing while saving', () => {
+    expect(type(loaded({ amount: '5', isSaving: true }), '6').amount).toBe('5')
   })
 })
 
@@ -132,14 +139,13 @@ describe('transfer: picker', () => {
     expect(names(update(loaded(), Message.PressedEscape()))).toEqual(['NavigateBack'])
   })
 
-  it('ignores keypad input and Enter while a picker is open', () => {
+  it('ignores Enter while a picker is open', () => {
     const open = loaded({
       maybeOpenPicker: Option.some('To'),
       maybeFromId: Option.some('a'),
       maybeToId: Option.some('b'),
       amount: '5',
     })
-    expect(press(open, '1').amount).toBe('5')
     expect(names(update(open, Message.ClickedSave()))).toEqual([])
   })
 })

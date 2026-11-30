@@ -22,6 +22,10 @@ import './transfer.css'
  * `components/account-picker.tsx`: pick From and To accounts (glass menus like
  * the iOS context menu), swap them, type an amount, ✓ (or Enter) to save.
  *
+ * Unlike deposit and withdraw, the amount is a real text box with
+ * `inputmode="decimal"`, so phones show their own number pad instead of our
+ * keypad.
+ *
  * `/transfer?from=<accountId>` preselects the source account (read from the
  * URL in the fetch Command, since the route carries no params).
  */
@@ -115,7 +119,7 @@ export const Message = defineMessageUnion({
   DismissedPicker: {},
   SelectedAccount: { side: PickerSide, accountId: Schema.String },
   ClickedSwap: {},
-  PressedKey: { key: Ui.KeypadKey },
+  ChangedAmount: { value: Schema.String },
   PressedEscape: {},
   ClickedSave: {},
   ClickedClose: {},
@@ -245,12 +249,12 @@ export const update = (model: Model, message: Message) =>
             }),
           }
         : { model },
-    PressedKey: ({ key }) =>
-      model.isSaving || Option.isSome(model.maybeOpenPicker)
+    ChangedAmount: ({ value }) =>
+      model.isSaving
         ? { model }
         : {
             model: modifyFields(model, {
-              amount: (amount) => Ui.applyKeypadKey(amount, key),
+              amount: () => Ui.sanitizeAmountInput(value),
               maybeSubmitError: () => Option.none(),
             }),
           },
@@ -278,16 +282,9 @@ export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscri
         modelToDependencies: () => ({}),
         dependenciesToStream: () =>
           AmountEntry.keyboardIntents.pipe(
-            Stream.map((intent): Message => {
-              switch (intent._tag) {
-                case 'Key':
-                  return Message.PressedKey({ key: intent.key })
-                case 'Submit':
-                  return Message.ClickedSave()
-                case 'Cancel':
-                  return Message.PressedEscape()
-              }
-            }),
+            // Digits go to the amount box itself; only Enter and Escape apply page-wide.
+            Stream.filter((intent) => intent._tag !== 'Key'),
+            Stream.map((intent): Message => (intent._tag === 'Submit' ? Message.ClickedSave() : Message.PressedEscape())),
           ),
       },
     ),
@@ -380,17 +377,47 @@ const fieldError = (h: HtmlBuilder<Message>, maybeError: Option.Option<string>):
     onSome: (error) => [h.span([h.Class('transfer-field-error'), h.Role('alert')], [error])],
   })
 
+const AMOUNT_INPUT_ID = 'transfer-amount'
+
+/** The amount text box: `inputmode="decimal"` brings up the phone's number pad. */
+const amountInputView = (model: Model, h: HtmlBuilder<Message>): Html => {
+  const maybeError = maybeAmountError(model)
+  return h.div(
+    [h.Class('transfer-amount')],
+    [
+      h.label([h.For(AMOUNT_INPUT_ID), h.Class('ui-text-section-label transfer-amount-label')], ['Amount']),
+      h.div(
+        [h.Class('ui-surface transfer-amount-box'), h.DataAttribute('invalid', String(Option.isSome(maybeError)))],
+        [
+          h.span([h.Class('transfer-amount-currency'), h.AriaHidden(true)], ['$']),
+          h.input([
+            h.Id(AMOUNT_INPUT_ID),
+            h.Type('text'),
+            h.InputMode('decimal'),
+            h.Attribute('autocomplete', 'off'),
+            h.Attribute('enterkeyhint', 'done'),
+            h.Attribute('aria-invalid', String(Option.isSome(maybeError))),
+            h.Placeholder('0.00'),
+            h.Value(model.amount),
+            h.Disabled(model.isSaving),
+            h.Class('transfer-amount-input ui-tabular'),
+            h.OnInput((value) => Message.ChangedAmount({ value })),
+          ]),
+        ],
+      ),
+      h.span([h.Class('ui-amount-error transfer-amount-error'), h.AriaLive('polite')], [Option.getOrElse(maybeError, () => '')]),
+    ],
+  )
+}
+
 const formView = (model: Model, h: HtmlBuilder<Message>): Html => {
   const errors = errorsFor(model)
   // RN shows the To error only once a To account is chosen (i.e. "must be different").
   const maybeToError = Option.isSome(model.maybeToId) ? errors.maybeTo : Option.none()
-  return AmountEntry.body(h, {
-    top: [
-      Ui.amountDisplay(h, {
-        label: 'Amount',
-        formattedAmount: formatCurrency(amountCents(model)),
-        maybeError: maybeAmountError(model),
-      }),
+  return h.form(
+    [h.Class('money-body transfer-body'), h.OnSubmit(Message.ClickedSave()), h.Attribute('novalidate', '')],
+    [
+      amountInputView(model, h),
       h.div(
         [h.Class('transfer-accounts')],
         [
@@ -413,8 +440,7 @@ const formView = (model: Model, h: HtmlBuilder<Message>): Html => {
         ],
       ),
     ],
-    onKey: (key) => Message.PressedKey({ key }),
-  })
+  )
 }
 
 const notEnoughAccountsView = (h: HtmlBuilder<Message>): Html =>
