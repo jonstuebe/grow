@@ -104,7 +104,7 @@ describe('accounts', () => {
     expect((await api(user, 'GET', '/api/summary')).json.totalBalanceCents).toBe(1_000)
   })
 
-  it('deletes an account with its transactions; transfers into it lose their destination', async () => {
+  it('deletes an account with its transactions; a transfer into it becomes a withdrawal from the source', async () => {
     const user = freshUser()
     const source = await createAccount(user, { name: 'Source', initialBalanceCents: 5_000 })
     const doomed = await createAccount(user, { name: 'Doomed', initialBalanceCents: 1_000 })
@@ -112,8 +112,8 @@ describe('accounts', () => {
     expect((await api(user, 'DELETE', `/api/accounts/${doomed.id}`)).json).toEqual({ id: doomed.id })
     expect((await api(user, 'GET', `/api/accounts/${doomed.id}`)).status).toBe(404)
     const transactions = (await api(user, 'GET', `/api/accounts/${source.id}/transactions`)).json.transactions
-    const transfer = transactions.find((transaction: { type: string }) => transaction.type === 'transfer')
-    expect(transfer.relatedAccountId).toBeNull()
+    expect(transactions.map((transaction: { type: string }) => transaction.type)).toEqual(['withdrawal', 'deposit'])
+    expect(transactions[0]).toMatchObject({ accountId: source.id, amountCents: 2_000, relatedAccountId: null })
     expect(await balanceOf(user, source.id)).toBe(3_000)
     const exported = (await api(user, 'GET', '/api/export')).json
     expect(exported.transactions).toHaveLength(2)

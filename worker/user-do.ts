@@ -21,6 +21,7 @@ import {
   ValidationMessage,
 } from '../src/shared/api'
 import type { Account, Transaction } from '../src/shared/entities'
+import { MAX_INPUT_CENTS } from '../src/shared/money'
 import { ApiError, apiErrorToResponse, decodeJsonBody, errorResponse, jsonResponse } from './http'
 import { acceptLiveSocket, broadcastChanged, closeLiveSocket, onLiveMessage } from './live'
 
@@ -62,8 +63,8 @@ const MIGRATIONS: ReadonlyArray<string> = [
 const BALANCE_SQL = `COALESCE(
   (SELECT SUM(
     CASE
-      WHEN t.type = 'deposit' THEN t.amount
-      WHEN t.type = 'withdrawal' THEN -t.amount
+      WHEN t.type = 'deposit' AND t.account_id = a.id THEN t.amount
+      WHEN t.type = 'withdrawal' AND t.account_id = a.id THEN -t.amount
       WHEN t.type = 'transfer' AND t.account_id = a.id THEN -t.amount
       WHEN t.type = 'transfer' AND t.related_account_id = a.id THEN t.amount
       ELSE 0
@@ -72,6 +73,20 @@ const BALANCE_SQL = `COALESCE(
   WHERE t.account_id = a.id OR t.related_account_id = a.id),
   0
 )`
+
+/** Error messages for rules that only the server enforces. */
+const ServerMessage = {
+  negativeBalance: 'This would make the balance negative',
+  amountTooLarge: 'Amount is too large',
+  balanceTooLarge: 'This would make the balance too large',
+  importTooLarge: 'Import file is too large (5 MB max)',
+} as const
+
+/** Largest import body accepted, in bytes. */
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+/** Balances must stay exactly representable as JS numbers. */
+const MAX_BALANCE_CENTS = Number.MAX_SAFE_INTEGER
 
 type AccountWithBalanceRow = AccountRow & { balance: number }
 
@@ -153,7 +168,10 @@ export class UserDO extends DurableObject<Env> {
 
   private async route(request: Request): Promise<Response> {
     const url = new URL(request.url)
-    const segments = url.pathname.split('/').filter((segment) => segment !== '').map(decodeURIComponent)
+    const segments = decodeSegments(url.pathname)
+    if (segments === null) {
+      return errorResponse('NotFound', 'Not found')
+    }
     const method = request.method.toUpperCase()
     const [api, resource, id, action] = segments
 
@@ -174,7 +192,7 @@ export class UserDO extends DurableObject<Env> {
     }
 
     if (resource === 'import' && segments.length === 2 && method === 'POST') {
-      const document = await decodeJsonBody(request, ExportDocument)
+      const document = await decodeJsonBody(await limitBody(request, MAX_IMPORT_BYTES), ExportDocument)
       return jsonResponse(ImportResult, this.importAll(document))
     }
 
@@ -288,6 +306,9 @@ export class UserDO extends DurableObject<Env> {
     if (targetCents < 0 || (goalEnabled && targetCents <= 0)) {
       throw new ApiError('ValidationError', ValidationMessage.targetRequired, 'targetCents')
     }
+    if (targetCents > MAX_INPUT_CENTS) {
+      throw new ApiError('ValidationError', ServerMessage.amountTooLarge, 'targetCents')
+    }
   }
 
   private createAccount(input: CreateAccountRequest): Account {
@@ -295,6 +316,9 @@ export class UserDO extends DurableObject<Env> {
     const initialBalance = input.initialBalanceCents ?? 0
     if (initialBalance < 0) {
       throw new ApiError('ValidationError', ValidationMessage.amountRequired, 'initialBalanceCents')
+    }
+    if (initialBalance > MAX_INPUT_CENTS) {
+      throw new ApiError('ValidationError', ServerMessage.amountTooLarge, 'initialBalanceCents')
     }
     const id = crypto.randomUUID()
     const now = Date.now()
@@ -341,8 +365,12 @@ export class UserDO extends DurableObject<Env> {
     return this.requireAccount(id)
   }
 
+  /** Archive / unarchive. A no-op (archive time unchanged) when already in that state. */
   private setArchived(id: string, archived: boolean): Account {
-    this.requireAccount(id)
+    const existing = this.requireAccount(id)
+    if (Option.isSome(existing.archivedAt) === archived) {
+      return existing
+    }
     const now = Date.now()
     this.sql.exec(
       'UPDATE accounts SET archived_at = ?, updated_at = ? WHERE id = ?',
@@ -353,15 +381,34 @@ export class UserDO extends DurableObject<Env> {
     return this.requireAccount(id)
   }
 
+  /**
+   * Deletes an account and its own deposits and withdrawals. Transfers that
+   * touch it are rewritten so every remaining account keeps its balance and
+   * its history stays explained:
+   * - transfer out of it → a deposit on the destination;
+   * - transfer into it → a withdrawal from the source.
+   */
   private deleteAccount(id: string): void {
     this.requireAccount(id)
+    const now = Date.now()
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('DELETE FROM transactions WHERE account_id = ?', id)
       this.sql.exec(
-        'UPDATE transactions SET related_account_id = NULL, updated_at = ? WHERE related_account_id = ?',
-        Date.now(),
+        `UPDATE transactions SET type = 'deposit', account_id = related_account_id, related_account_id = NULL, updated_at = ?
+         WHERE type = 'transfer' AND account_id = ? AND related_account_id IS NOT NULL AND related_account_id != ?`,
+        now,
+        id,
         id,
       )
+      this.sql.exec(
+        `UPDATE transactions SET type = 'withdrawal', related_account_id = NULL, updated_at = ?
+         WHERE type = 'transfer' AND related_account_id = ? AND account_id != ?`,
+        now,
+        id,
+        id,
+      )
+      this.sql.exec('DELETE FROM transactions WHERE account_id = ?', id)
+      // Defensive: no other row should still point here, but never leave a dangling reference.
+      this.sql.exec('UPDATE transactions SET related_account_id = NULL, updated_at = ? WHERE related_account_id = ?', now, id)
       this.sql.exec('DELETE FROM accounts WHERE id = ?', id)
     })
   }
@@ -391,6 +438,9 @@ export class UserDO extends DurableObject<Env> {
     if (input.amountCents <= 0) {
       throw new ApiError('ValidationError', ValidationMessage.amountRequired, 'amountCents')
     }
+    if (input.amountCents > MAX_INPUT_CENTS) {
+      throw new ApiError('ValidationError', ServerMessage.amountTooLarge, 'amountCents')
+    }
     const id = crypto.randomUUID()
     const now = Date.now()
     this.ctx.storage.transactionSync(() => {
@@ -400,10 +450,18 @@ export class UserDO extends DurableObject<Env> {
         if (input.relatedAccountId === input.accountId) {
           throw new ApiError('ValidationError', ValidationMessage.sameAccount, 'relatedAccountId')
         }
-        this.requireActiveAccount(input.relatedAccountId, 'relatedAccountId')
       }
+      const destination =
+        input.type === 'transfer'
+          ? this.requireActiveAccount(input.relatedAccountId, 'relatedAccountId')
+          : input.type === 'deposit'
+            ? source
+            : undefined
       if (input.type !== 'deposit' && input.amountCents > source.balanceCents) {
         throw new ApiError('ValidationError', ValidationMessage.insufficientFunds, 'amountCents')
+      }
+      if (destination !== undefined && destination.balanceCents + input.amountCents > MAX_BALANCE_CENTS) {
+        throw new ApiError('ValidationError', ServerMessage.balanceTooLarge, 'amountCents')
       }
       this.sql.exec(
         `INSERT INTO transactions (id, account_id, amount, type, related_account_id, created_at, updated_at)
@@ -424,12 +482,46 @@ export class UserDO extends DurableObject<Env> {
     return rowToTransaction(row)
   }
 
+  /**
+   * Deletes one transaction, refusing (422) when an account it touches is
+   * archived or would end up with a negative balance.
+   */
   private deleteTransaction(id: string): void {
-    const existing = this.first<{ id: string }>('SELECT id FROM transactions WHERE id = ?', id)
-    if (existing === undefined) {
-      throw new ApiError('NotFound', 'Transaction not found')
+    this.ctx.storage.transactionSync(() => {
+      const existing = this.first<TransactionRow>('SELECT * FROM transactions WHERE id = ?', id)
+      if (existing === undefined) {
+        throw new ApiError('NotFound', 'Transaction not found')
+      }
+      const affected = [existing.account_id, existing.related_account_id].flatMap((accountId) =>
+        accountId === null ? [] : [accountId],
+      )
+      const accounts = affected.flatMap((accountId) => {
+        const account = this.findAccount(accountId)
+        return account === undefined ? [] : [account]
+      })
+      if (accounts.some((account) => Option.isSome(account.archivedAt))) {
+        throw new ApiError('ValidationError', ValidationMessage.accountArchived)
+      }
+      this.sql.exec('DELETE FROM transactions WHERE id = ?', id)
+      // Throwing inside transactionSync rolls the delete back.
+      this.assertBalancesNonNegative(affected)
+    })
+  }
+
+  /** Throws a 422 if any of `accountIds` (or, with none given, any account) has a negative or unsafe balance. */
+  private assertBalancesNonNegative(accountIds?: ReadonlyArray<string>, field?: string): void {
+    const rows =
+      accountIds === undefined
+        ? this.all<{ balance: number }>(`SELECT ${BALANCE_SQL} AS balance FROM accounts a`)
+        : accountIds.flatMap((accountId) =>
+            this.all<{ balance: number }>(`SELECT ${BALANCE_SQL} AS balance FROM accounts a WHERE a.id = ?`, accountId),
+          )
+    if (rows.some((row) => row.balance < 0)) {
+      throw new ApiError('ValidationError', ServerMessage.negativeBalance, field)
     }
-    this.sql.exec('DELETE FROM transactions WHERE id = ?', id)
+    if (rows.some((row) => row.balance > MAX_BALANCE_CENTS)) {
+      throw new ApiError('ValidationError', ServerMessage.balanceTooLarge, field)
+    }
   }
 
   // IMPORT / EXPORT
@@ -449,13 +541,45 @@ export class UserDO extends DurableObject<Env> {
       accounts: { inserted: 0, updated: 0, unchanged: 0 },
       transactions: { inserted: 0, updated: 0, unchanged: 0 },
     }
-    const documentAccountIds = new Set(document.accounts.map((account) => account.id))
+    const reject = (message: string, field: 'accounts' | 'transactions'): never => {
+      throw new ApiError('ValidationError', message, field)
+    }
+    const documentAccountIds = new Set<string>()
+    document.accounts.forEach((account) => {
+      if (documentAccountIds.has(account.id)) {
+        reject(`Account ${account.id} appears more than once`, 'accounts')
+      }
+      documentAccountIds.add(account.id)
+      if (account.name.trim() === '') {
+        reject(`Account ${account.id} has no name`, 'accounts')
+      }
+      if (account.target_amount < 0 || account.target_amount > MAX_INPUT_CENTS) {
+        reject(`Account ${account.id} has an invalid goal amount`, 'accounts')
+      }
+      if (account.goal_enabled === 1 && account.target_amount <= 0) {
+        reject(`Account ${account.id} has a goal but no goal amount`, 'accounts')
+      }
+    })
     const accountExists = (id: string): boolean =>
       documentAccountIds.has(id) || this.first('SELECT id FROM accounts WHERE id = ?', id) !== undefined
 
+    const documentTransactionIds = new Set<string>()
     document.transactions.forEach((transaction) => {
+      if (documentTransactionIds.has(transaction.id)) {
+        reject(`Transaction ${transaction.id} appears more than once`, 'transactions')
+      }
+      documentTransactionIds.add(transaction.id)
       if (transaction.amount <= 0) {
         throw new ApiError('ValidationError', `Transaction ${transaction.id} has a non-positive amount`, 'transactions')
+      }
+      if (transaction.amount > MAX_INPUT_CENTS) {
+        reject(`Transaction ${transaction.id} has an amount that is too large`, 'transactions')
+      }
+      if (transaction.type !== 'transfer' && transaction.related_account_id !== null) {
+        reject(`Transaction ${transaction.id} is a ${transaction.type} but names a second account`, 'transactions')
+      }
+      if (transaction.type === 'transfer' && transaction.related_account_id === transaction.account_id) {
+        reject(`Transaction ${transaction.id} transfers an account to itself`, 'transactions')
       }
       if (!accountExists(transaction.account_id)) {
         throw new ApiError('ValidationError', `Transaction ${transaction.id} references unknown account ${transaction.account_id}`, 'transactions')
@@ -534,8 +658,57 @@ export class UserDO extends DurableObject<Env> {
           result.transactions.unchanged += 1
         }
       })
+
+      // Throwing here rolls the whole import back.
+      this.assertBalancesNonNegative(undefined, 'transactions')
     })
 
     return result
   }
+}
+
+/** Path segments, percent-decoded; `null` when the encoding is malformed. */
+const decodeSegments = (pathname: string): Array<string> | null => {
+  try {
+    return pathname
+      .split('/')
+      .filter((segment) => segment !== '')
+      .map(decodeURIComponent)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Reads the body up front, refusing (413) anything over `maxBytes`, whether
+ * declared by Content-Length or discovered while reading. Returns a fresh
+ * Request with the same body for {@link decodeJsonBody}.
+ */
+const limitBody = async (request: Request, maxBytes: number): Promise<Request> => {
+  const tooLarge = (): ApiError => new ApiError('BadRequest', ServerMessage.importTooLarge, undefined, 413)
+  const declared = Number(request.headers.get('content-length') ?? '0')
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw tooLarge()
+  }
+  const reader = request.body?.getReader()
+  const chunks: Array<Uint8Array> = []
+  let total = 0
+  while (reader !== undefined) {
+    const { done, value } = await reader.read()
+    if (done) {
+      break
+    }
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  const body = new Uint8Array(total)
+  chunks.reduce((offset, chunk) => {
+    body.set(chunk, offset)
+    return offset + chunk.byteLength
+  }, 0)
+  return new Request(request.url, { method: request.method, headers: request.headers, body })
 }

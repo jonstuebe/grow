@@ -51,7 +51,15 @@ In production (`ENVIRONMENT` anything but `development`, the default in
 `wrangler.jsonc`) the dev overrides are ignored: the Worker verifies the
 `Cf-Access-Jwt-Assertion` JWT with `jose` against
 `https://<TEAM_DOMAIN>/cdn-cgi/access/certs`, audience `POLICY_AUD`, and uses
-its `email` claim (lower-cased). Missing/invalid → `401 Unauthorized`.
+its `email` claim (lower-cased), accepting only RS256 with 5 s clock
+tolerance. Missing/invalid, or `TEAM_DOMAIN` / `POLICY_AUD` unset → `401
+Unauthorized` (fails closed).
+
+Before auth, `worker/guard.ts` refuses cross-site requests: any non-GET, and
+the `/api/live` upgrade, with `Sec-Fetch-Site: cross-site` or an `Origin` other
+than the Worker's own → `403`; a non-GET with a body that is not
+`Content-Type: application/json` → `415` (bodyless POST/DELETE need none).
+Both use the `BadRequest` error code with that status.
 
 ## File ownership map
 
@@ -139,9 +147,15 @@ Use `ApiPath.*` and the `Api.*` client functions; never hand-write URLs.
   `type`. A transfer is one row: `accountId` = source (−), `relatedAccountId` =
   destination (+). On an account's transaction list, compare `accountId` with
   the page's account to know the direction, or use `signedAmountFor(tx, accountId)`.
-  `relatedAccountId` is `None` only if the destination was deleted.
+  `relatedAccountId` is `None` only on transfers from before account deletion
+  rewrote them (see below) or from an old import; new data never has it.
+- **Delete transaction** is refused (422) if an account it touches is archived
+  ("This account is archived") or would end with a negative balance ("This
+  would make the balance negative"). Undoing the newest transaction is always
+  allowed for an active account.
 - **Server-side validation** (422 unless noted), matching the RN hooks:
-  amount > 0 ("Amount must be greater than 0"); withdrawal/transfer amount ≤
+  amount > 0 ("Amount must be greater than 0"); amounts and targets ≤
+  `MAX_INPUT_CENTS` ("Amount is too large"); withdrawal/transfer amount ≤
   source balance ("Insufficient funds"); transfer source ≠ destination ("From
   and To accounts must be different"); missing account → 404; archived account
   → 422 ("This account is archived"); name required ("Please enter a name");
@@ -152,17 +166,27 @@ Use `ApiPath.*` and the `Api.*` client functions; never hand-write URLs.
   may be 0 and there is no progress bar or percentage (see `Ui.accountRow`).
 - **Summary** totals the balances of *active* accounts and includes transfers
   (the RN query ignored transfers; that bug is fixed). Archived accounts are excluded.
-- **Delete account** deletes its own transactions (including transfers out of
-  it); transfers *into* it from other accounts keep their debit on the source
-  and get `relatedAccountId = None`. Matches the RN schema (`ON DELETE SET NULL`).
+- **Delete account** never changes another account's balance. In one
+  `transactionSync`: each transfer *out of* it becomes a `deposit` on the
+  destination, each transfer *into* it becomes a `withdrawal` from the source
+  (both with `relatedAccountId = None`), then its own deposits and withdrawals
+  and the account are deleted. (The RN app cascaded, which silently debited
+  destinations; deliberately not ported.) `POST .../archive` and `/unarchive`
+  are no-ops when the account is already in that state.
 - **Export/import:** `ExportDocument` is `{ format: "grow-export", version: 1,
   exportedAt, accounts: AccountRow[], transactions: TransactionRow[] }` with
   rows exactly as stored (snake_case, cents, `goal_enabled` 0/1). Import is
   **atomic** (all or nothing, `transactionSync`) and **idempotent by id**: new
   ids insert, existing rows update only if the incoming `updated_at` is newer,
-  else unchanged. Every transaction must reference an account in the document
-  or already stored, or the whole import is a 422. Legacy RN backups must be
-  converted to this document **client-side** by the import page.
+  else unchanged. The whole import is a 422 if: a transaction references an
+  unknown account; an id appears twice in the document; a name is empty; a
+  target is negative, over `MAX_INPUT_CENTS`, or 0 with `goal_enabled = 1`; an
+  amount is ≤ 0 or over the cap; a deposit/withdrawal names a
+  `related_account_id`; a transfer goes to itself; or any balance would end up
+  negative after applying it. Bodies over 5 MB → `413`. Legacy RN backups are
+  converted to this document **client-side** by the import page, with ids
+  `legacy:<item>` / `legacy:<item>:tx:<txn>` (parts URI-encoded) and
+  timestamps taken only from the backup (never the file's mtime).
 - **Live updates:** `/api/live` is a hibernating WebSocket (`worker/live.ts`).
   After every successful non-GET request the DO broadcasts
   `{ type: "changed", at }` to all of that person's sockets. `Live.changes`

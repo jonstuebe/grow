@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { type JWTVerifyGetKey, createRemoteJWKSet, jwtVerify } from 'jose'
 
 /**
  * The only place the Worker decides who is calling.
@@ -56,14 +56,31 @@ const readAccessToken = (request: Request): string | null => {
 
 const verifyAccessJwt = async (request: Request, env: Env): Promise<string | null> => {
   const token = readAccessToken(request)
-  if (token === null || env.TEAM_DOMAIN === '' || env.POLICY_AUD === '') {
+  return token === null ? null : verifyAccessToken(token, env)
+}
+
+/**
+ * Verifies one Access token and returns its normalized email, or `null`.
+ * Fails closed when TEAM_DOMAIN or POLICY_AUD is unset. `keys` defaults to the
+ * team's remote JWKS; tests pass a local key set.
+ */
+export const verifyAccessToken = async (
+  token: string,
+  env: Pick<Env, 'TEAM_DOMAIN' | 'POLICY_AUD'>,
+  keys?: JWTVerifyGetKey,
+): Promise<string | null> => {
+  if (token === '' || env.TEAM_DOMAIN === '' || env.POLICY_AUD === '') {
     return null
   }
   const origin = teamOrigin(env.TEAM_DOMAIN)
   try {
-    const { payload } = await jwtVerify(token, jwksFor(origin), {
+    const { payload } = await jwtVerify(token, keys ?? jwksFor(origin), {
       issuer: origin,
       audience: env.POLICY_AUD,
+      // Access signs with RS256; refuse anything else outright.
+      algorithms: ['RS256'],
+      // Tolerate a few seconds of clock skew on iat/nbf/exp.
+      clockTolerance: 5,
     })
     return normalizeEmail(typeof payload.email === 'string' ? payload.email : null)
   } catch {

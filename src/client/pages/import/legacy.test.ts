@@ -16,6 +16,8 @@ import {
   getTransactionTimestamp,
   legacyAccountId,
   legacyAdjustmentId,
+  LEGACY_FALLBACK_TIMESTAMP,
+  assertUniqueIds,
   legacyBackupToExportDocument,
   legacyTransactionId,
   parseLegacyBackup,
@@ -414,7 +416,7 @@ describe('import (RN db/import.test.ts port)', () => {
 })
 
 describe('legacyBackupToExportDocument (web)', () => {
-  const convert = (text: string) => legacyBackupToExportDocument(parseLegacyBackup(text), { fallbackTimestamp: FALLBACK })
+  const convert = (text: string) => legacyBackupToExportDocument(parseLegacyBackup(text))
 
   it('produces a grow-export v1 document of integer cents', () => {
     const document = convert(FAKE_BACKUP_JSON)
@@ -445,16 +447,70 @@ describe('legacyBackupToExportDocument (web)', () => {
     expect(convert(FAKE_BACKUP_JSON)).toEqual(convert(FAKE_BACKUP_JSON))
   })
 
-  it('stamps accounts with their transaction span, or the fallback when empty', () => {
+  it('stamps accounts with their transaction span, or a deterministic fallback when empty', () => {
     const document = convert(FAKE_BACKUP_JSON)
     const vacation = document.accounts.find((account) => account.name === 'vacation fund')
     expect(vacation?.created_at).toBe(1700000000000)
     expect(vacation?.updated_at).toBe(1700200000000)
-    const empty = legacyBackupToExportDocument(parseLegacyBackup(JSON.stringify({ json: { e: item({ id: 'e' }) } })), {
-      fallbackTimestamp: FALLBACK,
-    })
-    expect(empty.accounts[0]?.created_at).toBe(FALLBACK)
+    const empty = convert(JSON.stringify({ json: { e: item({ id: 'e' }) } }))
+    expect(empty.accounts[0]?.created_at).toBe(LEGACY_FALLBACK_TIMESTAMP)
     expect(empty.transactions).toHaveLength(0)
+  })
+
+  it('L2: an empty account takes the earliest timestamp in the backup, never the file mtime', () => {
+    const text = JSON.stringify({
+      json: {
+        a: item({ id: 'a', curAmount: 5, transactions: [{ id: 't', type: 'deposit', amount: 5, date: 1_600_000_000_000 }] }),
+        e: item({ id: 'e', name: 'Empty' }),
+      },
+    })
+    const empty = convert(text).accounts.find((account) => account.name === 'Empty')
+    expect(empty).toMatchObject({ created_at: 1_600_000_000_000, updated_at: 1_600_000_000_000 })
+    // A re-downloaded copy (new mtime) converts to exactly the same rows.
+    const first = parseImportFile({ text, fileName: 'b.db.json', lastModified: 1_700_000_000_000 })
+    const copy = parseImportFile({ text, fileName: 'b.db.json', lastModified: 1_800_000_000_000 })
+    if (Result.isFailure(first) || Result.isFailure(copy)) throw new Error('parse failed')
+    expect(copy.success.document.accounts).toEqual(first.success.document.accounts)
+    expect(copy.success.document.transactions).toEqual(first.success.document.transactions)
+  })
+
+  it('L3: ids are unambiguous even when legacy ids contain separators', () => {
+    expect(legacyTransactionId('a', 'b-c')).not.toBe(legacyTransactionId('a-b', 'c'))
+    expect(legacyTransactionId('a', 'b:c')).not.toBe(legacyTransactionId('a:b', 'c'))
+    expect(legacyTransactionId('x', 'adjustment')).not.toBe(legacyAdjustmentId('x'))
+    expect(legacyTransactionId('x', 'dup', 2)).not.toBe(legacyTransactionId('x', 'dup:2'))
+    const document = convert(
+      JSON.stringify({
+        json: {
+          one: item({ id: 'a', curAmount: 10, transactions: [{ id: 'b-c', type: 'deposit', amount: 5, date: 1 }] }),
+          two: item({ id: 'a-b', curAmount: 5, transactions: [{ id: 'c', type: 'deposit', amount: 5, date: 1 }] }),
+        },
+      }),
+    )
+    const ids = document.transactions.map((transaction) => transaction.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain(legacyAdjustmentId('a'))
+  })
+
+  it('L3: rejects a backup with two items sharing an id', () => {
+    const text = JSON.stringify({ json: { one: item({ id: 'same', name: 'One' }), two: item({ id: 'same', name: 'Two' }) } })
+    expect(() => convert(text)).toThrow(/two accounts with the same id/)
+    const result = parseImportFile({ text, fileName: 'x', lastModified: 0 })
+    expect(Result.isFailure(result)).toBe(true)
+  })
+
+  it('L3: assertUniqueIds also guards Grow exports', () => {
+    const row = { id: 't', account_id: 'a', amount: 1, type: 'deposit' as const, related_account_id: null, created_at: 1, updated_at: 1 }
+    expect(() => assertUniqueIds({ accounts: [], transactions: [row, row] })).toThrow(/two transactions/)
+    const exportText = JSON.stringify({
+      format: 'grow-export',
+      version: 1,
+      exportedAt: 1,
+      accounts: [{ id: 'a', name: 'A', target_amount: 0, goal_enabled: 0, archived_at: null, created_at: 1, updated_at: 1 }],
+      transactions: [row, row],
+    })
+    const result = parseImportFile({ text: exportText, fileName: 'x', lastModified: 0 })
+    expect(Result.isFailure(result) && result.failure).toMatch(/two transactions/)
   })
 
   it('makes duplicate legacy transaction ids unique within an item', () => {

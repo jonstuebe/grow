@@ -8,6 +8,8 @@ export class ApiError extends Error {
     readonly code: ApiErrorCode,
     message: string,
     readonly field?: string,
+    /** Overrides the code's usual HTTP status (e.g. 413 for an oversized body). */
+    readonly status?: number,
   ) {
     super(message)
   }
@@ -15,17 +17,22 @@ export class ApiError extends Error {
 
 const encodeErrorBody = Schema.encodeSync(ApiErrorBody)
 
-export const errorResponse = (code: ApiErrorCode, message: string, field?: string): Response =>
+/**
+ * `status` overrides the code's usual HTTP status. Used for the few transport
+ * errors (403, 413, 415) that reuse `BadRequest` so the shared error-code
+ * contract does not grow.
+ */
+export const errorResponse = (code: ApiErrorCode, message: string, field?: string, status?: number): Response =>
   Response.json(
     encodeErrorBody({
       error: field === undefined ? { code, message } : { code, message, field },
     }),
-    { status: apiErrorStatus[code] },
+    { status: status ?? apiErrorStatus[code] },
   )
 
 export const apiErrorToResponse = (error: unknown): Response => {
   if (error instanceof ApiError) {
-    return errorResponse(error.code, error.message, error.field)
+    return errorResponse(error.code, error.message, error.field, error.status)
   }
   console.error('Unhandled error', error)
   return errorResponse('InternalError', 'Something went wrong')

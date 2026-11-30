@@ -13,10 +13,12 @@ import type { Cents } from '../../../shared/money'
  * adjustment logic in `db/import.ts`, with three changes for the web:
  *
  * 1. Everything is converted to **integer cents** (the RN app used decimal.js).
- * 2. Ids are **stable**, derived from the legacy ids (`legacy-<item id>`,
- *    `legacy-<item id>-<txn id>`), and timestamps come from the backup, so
- *    importing the same file twice is a no-op on the server (all `unchanged`).
- *    The RN app minted fresh UUIDs, so a second import duplicated everything.
+ * 2. Ids are **stable**, derived from the legacy ids (`legacy:<item>`,
+ *    `legacy:<item>:tx:<txn>`, each part URI-encoded so no two inputs give the
+ *    same id), and every timestamp comes from the backup itself, never the
+ *    clock or the file's mtime, so importing the same backup twice (even a
+ *    re-downloaded copy) is a no-op on the server (all `unchanged`). The RN app
+ *    minted fresh UUIDs, so a second import duplicated everything.
  * 3. Parsing is stricter (every item and transaction is checked, not just the
  *    first) and tolerates superjson encodings (ISO date strings, Maps as
  *    `[key, value]` pairs), which is how the old app wrote `Date`s and `Map`s.
@@ -213,17 +215,56 @@ export const convertLegacyItemForDb = (
   return { name: item.name, targetAmountCents, goalEnabled, transactions: [...adjustment, ...originals] }
 }
 
+// IDS
+//
+// `:` never survives encodeURIComponent, so each part is unambiguous: an item
+// id or transaction id containing `-`, `:` or the word `adjustment` can never
+// produce another row's id.
+
 const ID_PREFIX = 'legacy'
+const encodePart = (part: string): string => encodeURIComponent(part)
 
 /** Stable id of the account made from a legacy item. */
-export const legacyAccountId = (itemId: string): string => `${ID_PREFIX}-${itemId}`
+export const legacyAccountId = (itemId: string): string => `${ID_PREFIX}:${encodePart(itemId)}`
 
 /** Stable id of the reconciling adjustment transaction for a legacy item. */
-export const legacyAdjustmentId = (itemId: string): string => `${ID_PREFIX}-${itemId}-adjustment`
+export const legacyAdjustmentId = (itemId: string): string => `${legacyAccountId(itemId)}:adjustment`
 
-/** Stable id of a legacy transaction (scoped by item; duplicates get `-2`, `-3`, … in file order). */
-export const legacyTransactionId = (itemId: string, transactionId: string, occurrence = 1): string =>
-  occurrence <= 1 ? `${ID_PREFIX}-${itemId}-${transactionId}` : `${ID_PREFIX}-${itemId}-${transactionId}-${occurrence}`
+/** Stable id of a legacy transaction (scoped by item; duplicates get `:2`, `:3`, … in file order). */
+export const legacyTransactionId = (itemId: string, transactionId: string, occurrence = 1): string => {
+  const base = `${legacyAccountId(itemId)}:tx:${encodePart(transactionId)}`
+  return occurrence <= 1 ? base : `${base}:${occurrence}`
+}
+
+/**
+ * Timestamp for rows the backup has no date for (an account with no
+ * transactions, and its adjustment): the earliest transaction in the whole
+ * backup, else a fixed epoch. Deterministic, and old enough that it never
+ * wins last-write-wins against edits made after an earlier import.
+ */
+export const LEGACY_FALLBACK_TIMESTAMP = Date.UTC(2020, 0, 1)
+
+export const legacyFallbackTimestamp = (data: LegacyBackupData): number => {
+  const timestamps = getItemsArray(data).flatMap((item) =>
+    item.transactions.map((transaction) => getTransactionTimestamp(transaction.date)),
+  )
+  return timestamps.length === 0 ? LEGACY_FALLBACK_TIMESTAMP : Math.min(...timestamps)
+}
+
+/** Throws a presentable error if two rows share an id. */
+export const assertUniqueIds = (document: Pick<ExportDocument, 'accounts' | 'transactions'>): void => {
+  const check = (rows: ReadonlyArray<{ id: string }>, label: string): void => {
+    const seen = new Set<string>()
+    rows.forEach((row) => {
+      if (seen.has(row.id)) {
+        throw new Error(`This backup has two ${label} with the same id (${row.id})`)
+      }
+      seen.add(row.id)
+    })
+  }
+  check(document.accounts, 'accounts')
+  check(document.transactions, 'transactions')
+}
 
 const normalizeTransaction = (
   accountId: string,
@@ -244,20 +285,22 @@ const normalizeTransaction = (
 
 /**
  * Converts a whole legacy backup to an {@link ExportDocument} ready for
- * `POST /api/import`. Deterministic for a given backup and
- * `fallbackTimestamp` (used only for accounts with no transactions; the import
- * page passes the file's `lastModified`), so re-importing is idempotent.
+ * `POST /api/import`. Every row timestamp comes from the backup (see
+ * {@link legacyFallbackTimestamp}), so the result is deterministic for a given
+ * backup and re-importing is idempotent. `exportedAt` is metadata only (never
+ * stored). Throws if two items share an id.
  */
 export const legacyBackupToExportDocument = (
   data: LegacyBackupData,
-  options: { fallbackTimestamp: number; exportedAt?: number },
+  options: { exportedAt?: number } = {},
 ): ExportDocument => {
+  const fallbackTimestamp = legacyFallbackTimestamp(data)
   const accounts: Array<AccountRow> = []
   const transactions: Array<TransactionRow> = []
 
   getItemsArray(data).forEach((item) => {
     const accountId = legacyAccountId(item.id)
-    const converted = convertLegacyItemForDb(item, options.fallbackTimestamp)
+    const converted = convertLegacyItemForDb(item, fallbackTimestamp)
     const adjustmentCents = calculateAdjustmentCents(item)
     const seen = new Map<string, number>()
 
@@ -285,8 +328,8 @@ export const legacyBackupToExportDocument = (
     })
 
     const times = rows.map((row) => row.created_at)
-    const createdAt = times.length === 0 ? options.fallbackTimestamp : Math.min(...times)
-    const updatedAt = times.length === 0 ? options.fallbackTimestamp : Math.max(...times)
+    const createdAt = times.length === 0 ? fallbackTimestamp : Math.min(...times)
+    const updatedAt = times.length === 0 ? fallbackTimestamp : Math.max(...times)
     // The web contract requires a positive target when a goal is enabled; a
     // legacy goal of $0 becomes "no goal".
     const goalEnabled = converted.goalEnabled && converted.targetAmountCents > 0
@@ -303,11 +346,13 @@ export const legacyBackupToExportDocument = (
     transactions.push(...rows)
   })
 
-  return {
+  const document: ExportDocument = {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
-    exportedAt: options.exportedAt ?? options.fallbackTimestamp,
+    exportedAt: options.exportedAt ?? fallbackTimestamp,
     accounts,
     transactions,
   }
+  assertUniqueIds(document)
+  return document
 }

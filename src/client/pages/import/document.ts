@@ -2,7 +2,7 @@ import { Result, Schema } from 'effect'
 
 import { EXPORT_FORMAT, ExportDocument } from '../../../shared/api'
 import type { Cents } from '../../../shared/money'
-import { legacyBackupToExportDocument, parseLegacyBackup } from './legacy'
+import { assertUniqueIds, legacyBackupToExportDocument, parseLegacyBackup } from './legacy'
 
 /**
  * Turns the text of a chosen file into the {@link ExportDocument} we POST to
@@ -71,9 +71,10 @@ const isExportShaped = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && 'format' in value && value.format === EXPORT_FORMAT
 
 /**
- * Parses a chosen file. `lastModified` (the file's mtime) stamps legacy
- * accounts that have no transactions, so the same file always converts to the
- * same document. Returns a user-presentable error on the left.
+ * Parses a chosen file. Returns a user-presentable error on the left.
+ * `lastModified` (the file's mtime) is accepted for the page's convenience but
+ * never used for row timestamps: a re-downloaded copy of the same backup must
+ * convert to the same rows, or its import would overwrite later edits.
  */
 export const parseImportFile = (input: {
   text: string
@@ -90,13 +91,20 @@ export const parseImportFile = (input: {
   if (isExportShaped(json)) {
     return decodeExport(json).pipe(
       Result.mapError(() => 'This Grow export is damaged or from a newer version of the app.'),
-      Result.map((document) => previewDocument(document, 'Export', input.fileName)),
+      Result.flatMap((document) => {
+        try {
+          assertUniqueIds(document)
+          return Result.succeed(previewDocument(document, 'Export', input.fileName))
+        } catch (error) {
+          return Result.fail(error instanceof Error ? error.message : 'This Grow export is damaged.')
+        }
+      }),
     )
   }
 
   try {
     const legacy = parseLegacyBackup(input.text)
-    const document = legacyBackupToExportDocument(legacy, { fallbackTimestamp: input.lastModified })
+    const document = legacyBackupToExportDocument(legacy)
     return Result.succeed(previewDocument(document, 'Legacy', input.fileName))
   } catch (error) {
     return Result.fail(error instanceof Error ? error.message : 'Failed to read backup file')
