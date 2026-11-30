@@ -1,0 +1,422 @@
+{
+ "json": {
+  "6513270e-269e-4d37-b2a7-4de452e6b438": {
+   "id": "6513270e-269e-4d37-b2a7-4de452e6b438",
+   "name": "Emergency Fund",
+   "curAmount": 2484.81,
+   "goal": true,
+   "goalAmount": 10000,
+   "transactions": [
+    {
+     "id": "81e74ef5-e8e2-4d94-8ed9-04759531985d",
+     "type": "deposit",
+     "amount": 100.25,
+     "date": 1690303322233
+    },
+    {
+     "id": "0f21ddb6-6cad-4a26-8d11-6ece1738f7d9",
+     "type": "withdrawal",
+     "amount": 160.48,
+     "date": 1691085954815
+    },
+    {
+     "id": "0fd630f1-f29d-4da9-953f-48f1a09f76b5",
+     "type": "deposit",
+     "amount": 150.37,
+     "date": 1692916971232
+    },
+    {
+     "id": "4a23d596-2217-4ead-9bc4-96cb8e81973e",
+     "type": "deposit",
+     "amount": 150,
+     "date": 1694809961271
+    },
+    {
+     "id": "1a61dbe2-2e44-458b-ae97-ba94d0eda82f",
+     "type": "deposit",
+     "amount": 200.99,
+     "date": 1696211722860
+    },
+    {
+     "id": "907a70c3-1012-4037-b64c-e4228c38fb29",
+     "type": "deposit",
+     "amount": 200,
+     "date": 1698102788615
+    },
+    {
+     "id": "7403e430-ec66-4787-95e7-61d17731af10",
+     "type": "withdrawal",
+     "amount": 266.58,
+     "date": 1698531470676
+    },
+    {
+     "id": "4cdd2055-930d-4eaf-94f4-733f3e7d1bfb",
+     "type": "withdrawal",
+     "amount": 101.94,
+     "date": 1699781304721
+    },
+    {
+     "id": "1e398f10-12bd-4ace-baec-bd389be4bcfc",
+     "type": "deposit",
+     "amount": 250.25,
+     "date": 1701489358113
+    },
+    {
+     "id": "f646e1f4-0a09-4c97-abf4-6c697d2caf82",
+     "type": "withdrawal",
+     "amount": 172.8,
+     "date": 1703187077608
+    },
+    {
+     "id": "7f26144b-9828-4fcd-99a5-4a7bb1fee08f",
+     "type": "deposit",
+     "amount": 200.25,
+     "date": 1703693981267
+    },
+    {
+     "id": "10a3d6b2-aa05-411a-b271-5945795e8229",
+     "type": "withdrawal",
+     "amount": 116.68,
+     "date": 1705569612110
+    },
+    {
+     "id": "ab2cd31e-e315-4288-a2c3-3a4fb774eb52",
+     "type": "deposit",
+     "amount": 250.25,
+     "date": 1705956766908
+    },
+    {
+     "id": "0f17a300-7e62-4a0a-9df9-fd789c653938",
+     "type": "deposit",
+     "amount": 200,
+     "date": 1707169395252
+    },
+    {
+     "id": "14a0f9e7-7f1b-403c-9f15-82b0eab477d2",
+     "type": "withdrawal",
+     "amount": 83.87,
+     "date": 1707985573712
+    },
+    {
+     "id": "8cdb305f-dd2e-4609-ae36-aab0d1bc52d9",
+     "type": "deposit",
+     "amount": 200,
+     "date": 1708737062624
+    },
+    {
+     "id": "26bb7dbd-2d1c-4af0-953e-7c2a26a2c0bd",
+     "type": "deposit",
+     "amount": 250,
+     "date": 1709743202778
+    },
+    {
+     "id": "88daf401-6b40-43ef-a54b-0c4e010c4759",
+     "type": "withdrawal",
+     "amount": 75.76,
+     "date": 1710638520617
+    },
+    {
+     "id": "9e1a8ef4-f341-407a-83f7-3f16dbf4a8b2",
+     "type": "deposit",
+     "amount": 150.37,
+     "date": 1711929968256
+    },
+    {
+     "id": "7b45145c-1a81-482c-a4e5-0cad66237a04",
+     "type": "deposit",
+     "amount": 250.5,
+     "date": 1712336857938
+    },
+    {
+     "id": "0d75985d-99c9-4309-970d-c1951c2442f9",
+     "type": "withdrawal",
+     "amount": 86.44,
+     "date": 1713641212699
+    },
+    {
+     "id": "dfd43f37-1200-439d-8687-39fa9d1de2a0",
+     "type": "deposit",
+     "amount": 100.25,
+     "date": 1714159644009
+    },
+    {
+     "id": "1f7296ab-7961-4d92-9d39-d0a89a2ef80f",
+     "type": "deposit",
+     "amount": 200.25,
+     "date": 1715019662953
+    },
+    {
+     "id": "24e4e25a-15fc-499e-8fd5-8dbe7bdc968b",
+     "type": "deposit",
+     "amount": 250.5,
+     "date": 1715603570338
+    },
+    {
+     "id": "3488f876-05e9-49f3-842e-7fc229540a6e",
+     "type": "deposit",
+     "amount": 250.37,
+     "date": 1716167958141
+    },
+    {
+     "id": "dd02de92-a496-46a2-ba7f-0eab4c4f9b06",
+     "type": "withdrawal",
+     "amount": 105.49,
+     "date": 1717858111734
+    },
+    {
+     "id": "8aa4248c-8857-49a4-b908-f227c59db916",
+     "type": "deposit",
+     "amount": 150.25,
+     "date": 1718325158022
+    },
+    {
+     "id": "cda6c6fd-bd68-4167-a693-4036d17e4497",
+     "type": "deposit",
+     "amount": 150,
+     "date": 1720011004908
+    }
+   ]
+  },
+  "7e26f36a-8483-48b8-b32d-d3313a0b9965": {
+   "id": "7e26f36a-8483-48b8-b32d-d3313a0b9965",
+   "name": "Japan Trip",
+   "curAmount": 1152.17,
+   "goal": true,
+   "goalAmount": 4500,
+   "transactions": [
+    {
+     "id": "9aea6429-b149-4e24-b192-b70442594052",
+     "type": "deposit",
+     "amount": 100.5,
+     "date": 1689433349650
+    },
+    {
+     "id": "3a12917c-1a26-4889-b870-3800149e259b",
+     "type": "deposit",
+     "amount": 100.25,
+     "date": 1690702975532
+    },
+    {
+     "id": "d726c86b-9c3a-43cd-a67a-9b75fc394724",
+     "type": "deposit",
+     "amount": 125.99,
+     "date": 1692284576986
+    },
+    {
+     "id": "1eb20109-a91c-4439-95ab-8b4d15b40aeb",
+     "type": "deposit",
+     "amount": 100.37,
+     "date": 1692608130819
+    },
+    {
+     "id": "16353d03-551f-48f9-a2c6-8e45ca04c79f",
+     "type": "deposit",
+     "amount": 75.5,
+     "date": 1693930883016
+    },
+    {
+     "id": "20859634-fe3c-4c8f-ab85-5c1f28aaca51",
+     "type": "deposit",
+     "amount": 50.37,
+     "date": 1695289047371
+    },
+    {
+     "id": "988af3fb-d396-40d6-9c90-11ef256badf9",
+     "type": "deposit",
+     "amount": 125.37,
+     "date": 1695568534474
+    },
+    {
+     "id": "a6511445-b9f3-435c-b88c-422bcca2a92b",
+     "type": "withdrawal",
+     "amount": 30.64,
+     "date": 1697170765374
+    },
+    {
+     "id": "d37ee915-31de-44f4-9f2a-8b79fc8e80b3",
+     "type": "deposit",
+     "amount": 75.5,
+     "date": 1697759841885
+    },
+    {
+     "id": "53740902-9620-4f0d-8380-84a03d93fd4c",
+     "type": "deposit",
+     "amount": 100.99,
+     "date": 1698541199139
+    },
+    {
+     "id": "e5cfedfa-5a91-46f0-bd6b-881ae8f6e0bd",
+     "type": "deposit",
+     "amount": 75,
+     "date": 1699564660930
+    },
+    {
+     "id": "86048719-26de-4fdb-8825-ae562179b37d",
+     "type": "deposit",
+     "amount": 125.99,
+     "date": 1701111756676
+    },
+    {
+     "id": "265974a7-cc96-4f46-86aa-7d550101b811",
+     "type": "deposit",
+     "amount": 75.99,
+     "date": 1702755867200
+    },
+    {
+     "id": "84b28054-aead-44b0-9373-90e50fcf31ca",
+     "type": "deposit",
+     "amount": 50.99,
+     "date": 1703466066923
+    }
+   ]
+  },
+  "c8c614b2-7b84-44d1-8e31-704187ddaeb7": {
+   "id": "c8c614b2-7b84-44d1-8e31-704187ddaeb7",
+   "name": "New Bike",
+   "curAmount": 406.45,
+   "goal": false,
+   "goalAmount": 1200.5,
+   "transactions": [
+    {
+     "id": "1905d591-c5b2-475a-8acd-8be146e40990",
+     "type": "deposit",
+     "amount": 40,
+     "date": 1690214826596
+    },
+    {
+     "id": "1038f0b5-e998-40ee-a4dd-f9b9c28ee907",
+     "type": "deposit",
+     "amount": 80,
+     "date": 1691917116621
+    },
+    {
+     "id": "46f5a1b4-b156-41ad-b30c-16a3831d03bf",
+     "type": "deposit",
+     "amount": 80.99,
+     "date": 1693429619743
+    },
+    {
+     "id": "85f1115b-b2ff-417b-bf66-5edef10637ce",
+     "type": "deposit",
+     "amount": 60.99,
+     "date": 1694966623307
+    },
+    {
+     "id": "6471fde4-1f22-4dd0-aaa8-b9e0231b3e14",
+     "type": "deposit",
+     "amount": 40.5,
+     "date": 1695992119978
+    },
+    {
+     "id": "c8b007ee-4d82-4eac-ab62-86cd3672d6ae",
+     "type": "withdrawal",
+     "amount": 21.43,
+     "date": 1697503330068
+    }
+   ]
+  },
+  "2789d059-c6e5-4df2-a5a3-863e1f525265": {
+   "id": "2789d059-c6e5-4df2-a5a3-863e1f525265",
+   "name": "Rainy Day",
+   "curAmount": 233.45,
+   "goal": false,
+   "goalAmount": null,
+   "transactions": [
+    {
+     "id": "bf268ea0-3836-4865-b7bd-891ff7b103df",
+     "type": "deposit",
+     "amount": 25,
+     "date": 1691176790316
+    },
+    {
+     "id": "3945336b-d51b-4815-aaf7-19f3fd68373b",
+     "type": "deposit",
+     "amount": 25,
+     "date": 1691748643448
+    },
+    {
+     "id": "5b4b1b75-321c-4296-abd8-c67656d050cd",
+     "type": "deposit",
+     "amount": 40.5,
+     "date": 1692497761325
+    },
+    {
+     "id": "b401ba85-70c1-4ca1-b56b-72898dd63cb9",
+     "type": "deposit",
+     "amount": 20.25,
+     "date": 1693633335397
+    },
+    {
+     "id": "1ce3bc0c-1075-4c97-b5f5-54ed83239ef5",
+     "type": "deposit",
+     "amount": 40.25,
+     "date": 1693944121250
+    },
+    {
+     "id": "c17a9262-453b-4491-ae7a-26e9c76c603f",
+     "type": "withdrawal",
+     "amount": 7.8,
+     "date": 1694822184529
+    },
+    {
+     "id": "eb4ed2e3-895e-4b6b-a63c-fa5e67ec326a",
+     "type": "deposit",
+     "amount": 40.25,
+     "date": 1695483658525
+    },
+    {
+     "id": "b02e3d8d-ccb1-451d-8eba-0ea84770a087",
+     "type": "deposit",
+     "amount": 25,
+     "date": 1697201842479
+    },
+    {
+     "id": "42b38755-cd37-480e-96ac-4191a26aa0ae",
+     "type": "deposit",
+     "amount": 25,
+     "date": 1697950127565
+    }
+   ]
+  },
+  "38efbaeb-db31-4cd2-9bb1-83e11570266b": {
+   "id": "38efbaeb-db31-4cd2-9bb1-83e11570266b",
+   "name": "Christmas Gifts",
+   "curAmount": 122.5,
+   "goal": false,
+   "goalAmount": 0,
+   "transactions": [
+    {
+     "id": "6af25748-8d95-4c31-be8a-d4a156d2a68c",
+     "type": "deposit",
+     "amount": 45,
+     "date": 1689359531285
+    },
+    {
+     "id": "f0290531-3d0a-470b-b5a4-32cf86e3e726",
+     "type": "deposit",
+     "amount": 30,
+     "date": 1690393374910
+    },
+    {
+     "id": "4e14d571-a0f0-46da-8fde-bbeceea7bb64",
+     "type": "deposit",
+     "amount": 30,
+     "date": 1690933444240
+    },
+    {
+     "id": "fe977c56-04a6-4651-8dbd-e74758d50f1b",
+     "type": "deposit",
+     "amount": 30.25,
+     "date": 1692602675851
+    }
+   ]
+  },
+  "04b8157d-03ed-4920-8975-8340401d68fb": {
+   "id": "04b8157d-03ed-4920-8975-8340401d68fb",
+   "name": "Holiday Party",
+   "curAmount": 0,
+   "goal": false,
+   "transactions": []
+  }
+ }
+}

@@ -1,0 +1,90 @@
+/* Settings page (/settings): iOS inset grouped list on glass. Prefix `settings-`. */
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xl);
+}
+
+.settings-group-label { padding-left: var(--space-lg); }
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xxxl);
+}
+
+.settings-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-md) var(--space-lg);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--label-primary);
+}
+
+.settings-row.ui-pressable:active:not([disabled]) {
+  transform: none;
+  background: var(--glass-fill-pressed);
+}
+
+.settings-row.ui-pressable[disabled] { opacity: 1; cursor: progress; }
+
+/* Inset hairline separator, aligned with the text like UITableView. */
+.settings-row + .settings-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--space-lg) + 30px + var(--space-lg));
+  border-top: 0.5px solid var(--separator-non-opaque);
+}
+
+.settings-row-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-lg);
+  color: var(--color-white);
+}
+
+.settings-row-icon--blue { background: var(--color-blue); }
+.settings-row-icon--green { background: var(--color-green); }
+.settings-row-icon--gray { background: var(--gray); }
+
+.settings-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-row-chevron {
+  flex: none;
+  display: flex;
+  color: var(--label-tertiary);
+}
+
+.settings-row-spinner { flex: none; transform: scale(0.7); }
+
+.settings-footer {
+  margin: 0;
+  padding: 0 var(--space-lg);
+}
