@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from 'effect'
-import { Command, Runtime, Subscription, Update } from 'foldkit'
+import { AsyncData, Command, Runtime, Subscription, Update } from 'foldkit'
 import type { Document, Html, HtmlBuilder } from 'foldkit/html'
 import { defineMessageUnion } from 'foldkit/message'
 import { UrlRequest, load, pushUrl } from 'foldkit/navigation'
@@ -35,7 +35,7 @@ import * as Ui from './ui'
 // MODEL
 
 export const Page = defineTaggedUnion({
-  Home: { model: Home.Model },
+  Home: {},
   NewAccount: { model: NewAccount.Model },
   AccountDetail: { model: AccountDetail.Model },
   Archived: { model: Archived.Model },
@@ -49,9 +49,15 @@ export const Page = defineTaggedUnion({
 })
 export type Page = typeof Page.Type
 
+/**
+ * `home` lives for the whole session, not per route: it is the Home page on a
+ * phone and the accounts sidebar of the split view on tablet and desktop, so
+ * it stays on screen (and fresh) while other pages come and go beside it.
+ */
 export const Model = Schema.Struct({
   route: AppRoute,
   page: Page,
+  home: Home.Model,
 })
 export type Model = typeof Model.Type
 
@@ -93,13 +99,12 @@ const LoadExternal = Command.define('LoadExternal', {
 
 type UpdateReturn = Update.Return<Model, Message>
 
-const initPage = (route: AppRoute): UpdateReturn =>
-  AppRoute.match<UpdateReturn>(route, {
-    Home: () =>
-      Update.foldChildInit(Home.init(), {
-        toParentModel: (model) => ({ route, page: Page.Home({ model }) }),
-        toParentMessage: (message) => Message.GotHomeMessage({ message }),
-      }),
+type PageState = Pick<Model, 'route' | 'page'>
+type PageReturn = Update.Return<PageState, Message>
+
+const initPage = (route: AppRoute): PageReturn =>
+  AppRoute.match<PageReturn>(route, {
+    Home: () => ({ model: { route, page: Page.Home() } }),
     NewAccount: () =>
       Update.foldChildInit(NewAccount.init(), {
         toParentModel: (model) => ({ route, page: Page.NewAccount({ model }) }),
@@ -148,14 +153,21 @@ const initPage = (route: AppRoute): UpdateReturn =>
     NotFound: ({ path }) => ({ model: { route, page: Page.NotFound({ path }) } }),
   })
 
-export const init: Runtime.RoutingApplicationInit<Model, Message> = (url: Url) => initPage(urlToAppRoute(url))
+export const init: Runtime.RoutingApplicationInit<Model, Message> = (url: Url) => {
+  const page = initPage(urlToAppRoute(url))
+  const withHome = Update.foldChildInit(Home.init(), {
+    toParentModel: (home): Model => ({ ...page.model, home }),
+    toParentMessage: (message) => Message.GotHomeMessage({ message }),
+  })
+  return { model: withHome.model, commands: [...(page.commands ?? []), ...(withHome.commands ?? [])] }
+}
 
 // UPDATE
 
 const foldHome = Update.foldChild({
   update: Home.update,
-  read: (model: Model) => (model.page._tag === 'Home' ? Option.some(model.page.model) : Option.none()),
-  write: (model, nextHome) => modifyFields(model, { page: () => Page.Home({ model: nextHome }) }),
+  read: (model: Model) => Option.some(model.home),
+  write: (model, nextHome) => modifyFields(model, { home: () => nextHome }),
   toParentMessage: (message) => Message.GotHomeMessage({ message }),
 })
 
@@ -233,7 +245,12 @@ export const update = (model: Model, message: Message) =>
         Internal: ({ url }) => ({ model, commands: [NavigateInternal({ url: urlToString(url) })] }),
         External: ({ href }) => ({ model, commands: [LoadExternal({ href })] }),
       }),
-    ChangedUrl: ({ url }) => initPage(urlToAppRoute(url)),
+    ChangedUrl: ({ url }) => {
+      // Re-init the page, and quietly refresh the sidebar: balances may have moved.
+      const page = initPage(urlToAppRoute(url))
+      const next = foldHome({ ...model, ...page.model }, Home.Message.ReceivedLiveChange())
+      return { model: next.model, commands: [...(page.commands ?? []), ...(next.commands ?? [])] }
+    },
     GotHomeMessage: ({ message }) => foldHome(model, message),
     GotNewAccountMessage: ({ message }) => foldNewAccount(model, message),
     GotAccountDetailMessage: ({ message }) => foldAccountDetail(model, message),
@@ -248,10 +265,10 @@ export const update = (model: Model, message: Message) =>
 
 // SUBSCRIPTION
 
-/** Every page's subscriptions, each running only while its page is shown. */
+/** Every page's subscriptions, each running only while its page is shown (Home: always, it is the sidebar). */
 export const subscriptions = Subscription.aggregate(
   Subscription.lift(Home.subscriptions)<Model, Message>({
-    read: (model) => (model.page._tag === 'Home' ? Option.some(model.page.model) : Option.none()),
+    read: (model) => Option.some(model.home),
     toParentMessage: (message) => Message.GotHomeMessage({ message }),
   }),
   Subscription.lift(NewAccount.subscriptions)<Model, Message>({
@@ -322,10 +339,10 @@ const notFoundView = (path: string, h: HtmlBuilder<Message>): Html =>
     ],
   })
 
-const pageView = (page: Page, h: HtmlBuilder<Message>): Html =>
+const pageView = (page: Page, homeDetailPlaceholder: Html, h: HtmlBuilder<Message>): Html =>
   Page.match(page, {
-    Home: ({ model }) =>
-      h.submodel({ slotId: 'home', model, view: Home.view, toParentMessage: (message) => Message.GotHomeMessage({ message }) }),
+    // Home's list lives in the sidebar; beside it (wide screens only) sits this placeholder.
+    Home: () => Ui.page(h, { header: Ui.navBar(h, {}), content: [homeDetailPlaceholder] }),
     NewAccount: ({ model }) =>
       h.submodel({
         slotId: 'new-account',
@@ -392,7 +409,61 @@ const pageView = (page: Page, h: HtmlBuilder<Message>): Html =>
     NotFound: ({ path }) => notFoundView(path, h),
   })
 
+/** The account a route is about, highlighted in the sidebar. */
+const routeAccountId = (route: AppRoute): Option.Option<string> =>
+  AppRoute.match(route, {
+    Home: () => Option.none(),
+    NewAccount: () => Option.none(),
+    AccountDetail: ({ accountId }) => Option.some(accountId),
+    Archived: () => Option.none(),
+    Deposit: ({ accountId }) => Option.some(accountId),
+    Withdraw: ({ accountId }) => Option.some(accountId),
+    Transfer: () => Option.none(),
+    Transactions: ({ accountId }) => Option.some(accountId),
+    Import: () => Option.none(),
+    Settings: () => Option.none(),
+    NotFound: () => Option.none(),
+  })
+
+const homeDetailPlaceholderView = (model: Model, h: HtmlBuilder<Message>): Html => {
+  const hasAccounts = Option.match(AsyncData.getData(model.home.data), {
+    onNone: () => true,
+    onSome: (data) => data.accounts.length > 0,
+  })
+  return Ui.emptyState(h, {
+    icon: 'leaf',
+    title: hasAccounts ? 'Select a Goal' : 'No Goals Yet',
+    body: hasAccounts
+      ? 'Choose a savings goal from the list to see its balance and history.'
+      : 'Create a goal or import a backup from the list to get started.',
+    actions: [],
+  })
+}
+
+/**
+ * Split view. On a phone only one pane shows: the accounts list on `/`, the
+ * routed page everywhere else. From tablet width up (ui.css `.ui-split`) the
+ * accounts list stays docked as a sidebar and the routed page fills the pane
+ * beside it, like an iPad app.
+ */
 export const view = (model: Model, h: HtmlBuilder<Message>): Document => ({
   title: routeTitle(model.route),
-  body: h.div([h.Class('ui-app')], [pageView(model.page, h)]),
+  body: h.div(
+    [h.Class(model.page._tag === 'Home' ? 'ui-app ui-split ui-split--home' : 'ui-app ui-split')],
+    [
+      h.aside(
+        [h.Class('ui-split-sidebar'), h.AriaLabel('Accounts')],
+        [
+          h.submodel({
+            slotId: 'home',
+            model: model.home,
+            view: Home.view,
+            viewInputs: { maybeSelectedAccountId: routeAccountId(model.route) },
+            toParentMessage: (message) => Message.GotHomeMessage({ message }),
+          }),
+        ],
+      ),
+      h.div([h.Class('ui-split-detail')], [pageView(model.page, homeDetailPlaceholderView(model, h), h)]),
+    ],
+  ),
 })
