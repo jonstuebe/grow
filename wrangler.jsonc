@@ -23,8 +23,8 @@
     "ENVIRONMENT": "production",
     "DEV_USER_EMAIL": "",
     // Cloudflare Access team domain, e.g. "myteam.cloudflareaccess.com".
-    "TEAM_DOMAIN": "",
+    "TEAM_DOMAIN": "jonstuebe.cloudflareaccess.com",
     // Cloudflare Access application AUD tag.
-    "POLICY_AUD": ""
+    "POLICY_AUD": "961d950cf564a1adc3440ea4f4c4f2680ccabdf204fdaa568fe59413d29d6496"
   }
 }
