@@ -238,8 +238,9 @@ export type ImportResult = typeof ImportResult.Type
 
 // LIVE
 
-/**
- * GET /api/live — RESERVED for a WebSocket upgrade (another worker implements
- * it). Currently responds 501 NotImplemented.
+/*
+ * GET /api/live — WebSocket upgrade; the server sends
+ * `{ "type": "changed", "at": <epoch ms> }` after every successful write; the
+ * client may send "ping" (answered "pong"). See worker/live.ts and
+ * src/client/live.ts.
  */
-export const LIVE_RESERVED = true

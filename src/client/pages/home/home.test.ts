@@ -23,4 +23,11 @@ describe('home update', () => {
     expect(retry.model.data._tag).toBe('Loading')
     expect(retry.commands ?? []).toHaveLength(1)
   })
+
+  it('re-fetches on a live change without dropping what is shown', () => {
+    const success = update({ data: HomeAsyncData.Loading() }, Message.SucceededFetchHome({ data }))
+    const live = update(success.model, Message.ReceivedLiveChange())
+    expect(live.model.data._tag).toBe('Success')
+    expect(live.commands ?? []).toHaveLength(1)
+  })
 })

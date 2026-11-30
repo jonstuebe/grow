@@ -22,6 +22,7 @@ import {
 } from '../src/shared/api'
 import type { Account, Transaction } from '../src/shared/entities'
 import { ApiError, apiErrorToResponse, decodeJsonBody, errorResponse, jsonResponse } from './http'
+import { acceptLiveSocket, broadcastChanged, closeLiveSocket, onLiveMessage } from './live'
 
 // SCHEMA
 //
@@ -140,7 +141,11 @@ export class UserDO extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     try {
-      return await this.route(request)
+      const response = await this.route(request)
+      if (request.method !== 'GET' && response.ok) {
+        broadcastChanged(this.ctx)
+      }
+      return response
     } catch (error) {
       return apiErrorToResponse(error)
     }
@@ -223,9 +228,17 @@ export class UserDO extends DurableObject<Env> {
     return errorResponse('NotFound', `No route for ${method} ${url.pathname}`)
   }
 
-  /** Reserved for the live-updates WebSocket. Implemented by another worker. */
-  private handleLive(_request: Request): Response {
-    return errorResponse('NotImplemented', `${ApiPath.live} is not implemented yet`)
+  /** `GET /api/live`: WebSocket for live updates (see worker/live.ts). */
+  private handleLive(request: Request): Response {
+    return acceptLiveSocket(this.ctx, request)
+  }
+
+  override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
+    onLiveMessage(ws, message)
+  }
+
+  override webSocketClose(ws: WebSocket, code: number, reason: string): void {
+    closeLiveSocket(ws, code, reason)
   }
 
   // ACCOUNTS

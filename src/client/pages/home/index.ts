@@ -1,4 +1,4 @@
-import { Array, Effect, Option, Schema } from 'effect'
+import { Array, Effect, Option, Schema, Stream } from 'effect'
 import { AsyncData, Command, Submodel, Subscription, type Update } from 'foldkit'
 import type { Html, HtmlBuilder } from 'foldkit/html'
 import { defineMessageUnion } from 'foldkit/message'
@@ -8,6 +8,7 @@ import { SummaryResponse } from '../../../shared/api'
 import { Account } from '../../../shared/entities'
 import { formatCurrency } from '../../../shared/format'
 import * as Api from '../../api'
+import * as Live from '../../live'
 import {
   accountDetailRouter,
   archivedRouter,
@@ -47,6 +48,7 @@ export const Message = defineMessageUnion({
   SucceededFetchHome: { data: HomeData },
   FailedFetchHome: { error: Schema.String },
   ClickedRetry: {},
+  ReceivedLiveChange: {},
 })
 export type Message = typeof Message.Type
 
@@ -91,6 +93,8 @@ export const update = (model: Model, message: Message) =>
       model: modifyFields(model, { data: () => HomeAsyncData.Loading() }),
       commands: [FetchHome()],
     }),
+    // Another tab or device wrote: re-fetch quietly, keeping what's on screen.
+    ReceivedLiveChange: () => ({ model, commands: [FetchHome()] }),
   })
 
 // SUBSCRIPTION
@@ -100,7 +104,17 @@ export const update = (model: Model, message: Message) =>
  * lifts them and runs them only while this page is shown. Keys are global
  * across pages, so prefix each with the page name (e.g. `homeKeyboard`).
  */
-export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscription.make<Model, Message>()(() => ({}))
+export const subscriptions: Subscription.Subscriptions<Model, Message> = Subscription.make<Model, Message>()(
+  (entry) => ({
+    homeLive: entry(
+      {},
+      {
+        modelToDependencies: () => ({}),
+        dependenciesToStream: () => Live.changes.pipe(Stream.map(() => Message.ReceivedLiveChange())),
+      },
+    ),
+  }),
+)
 
 // VIEW
 

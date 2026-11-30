@@ -122,7 +122,7 @@ to show the person verbatim; the copy matches the RN app (`ValidationMessage`).
 | DELETE `/api/transactions/:id` | — | `DeletedResponse` |
 | GET `/api/export` | — | `ExportDocument` |
 | POST `/api/import` | `ExportDocument` | `ImportResult { accounts, transactions: { inserted, updated, unchanged } }` |
-| GET `/api/live` | WebSocket upgrade | **reserved**: 501 until the live worker implements it |
+| GET `/api/live` | WebSocket upgrade | Server sends `{"type":"changed","at"}` after every successful write; client may send `ping` (answered `pong`). See `worker/live.ts`, `src/client/live.ts`. |
 
 Use `ApiPath.*` and the `Api.*` client functions; never hand-write URLs.
 
@@ -163,11 +163,22 @@ Use `ApiPath.*` and the `Api.*` client functions; never hand-write URLs.
   else unchanged. Every transaction must reference an account in the document
   or already stored, or the whole import is a 422. Legacy RN backups must be
   converted to this document **client-side** by the import page.
-- **Live updates:** `/api/live` is routed in both the Worker and the DO and
-  returns 501. The live worker implements it (WebSocket hibernation in the DO,
-  broadcast after writes) and adds a client stream in `src/client/live.ts`;
-  pages that want to refresh on remote changes add a `subscriptions` entry
-  using that stream.
+- **Live updates:** `/api/live` is a hibernating WebSocket (`worker/live.ts`).
+  After every successful non-GET request the DO broadcasts
+  `{ type: "changed", at }` to all of that person's sockets. `Live.changes`
+  (`src/client/live.ts`) is a never-failing stream that reconnects with backoff
+  and also emits after a reconnect, since writes may have been missed. To
+  refresh a page on remote changes, copy home's subscription, prefixing the
+  key with the page name and re-running the page's own fetch command:
+
+  ```ts
+  homeLive: entry({}, {
+    modelToDependencies: () => ({}),
+    dependenciesToStream: () =>
+      Live.changes.pipe(Stream.map(() => Message.ReceivedLiveChange())),
+  })
+  // update: ReceivedLiveChange → { model, commands: [FetchHome()] }
+  ```
 - **Routing:** build hrefs with the router functions in `src/client/route.ts`
   (`depositRouter({ accountId })`, `homeRouter()`, …). Navigate with plain
   links (`Ui.pillLink`, `Ui.iconLink`, `h.a([h.Href(...)])`), or after a

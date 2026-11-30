@@ -255,11 +255,11 @@ describe('isolation', () => {
 })
 
 describe('routing', () => {
-  it('reserves /api/live with 501 and 404s unknown routes', async () => {
+  it('rejects a non-upgrade GET /api/live with 400 and 404s unknown routes', async () => {
     const user = freshUser()
     const live = await api(user, 'GET', '/api/live')
-    expect(live.status).toBe(501)
-    expect(live.json.error.code).toBe('NotImplemented')
+    expect(live.status).toBe(400)
+    expect(live.json.error.code).toBe('BadRequest')
     expect((await api(user, 'GET', '/api/nope')).status).toBe(404)
   })
 })
